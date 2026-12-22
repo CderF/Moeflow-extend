@@ -794,13 +794,13 @@ html[data-mt-theme="dark"] #app  [class*="Team__ProjectSetList"] .ListItem--acti
 /* ============================================================
    12. 深色模式 - 源图浏览区图片降暗 (issue #8)
    ============================================================ */
-/* 翻译页(给图片添加标点并附上翻译)左侧「源图浏览区」的源图本身偏亮,
-   深色模式下降暗到 brightness(0.85)。背景已深、保持不变;
-   只对 <img> 生效,标注/批注层不受影响。 */
-html[data-mt-theme="dark"] [class*="ImageSourceViewer"] img,
-html[data-mt-theme="dark"] [class*="ImageSource"] [class*="Viewer"] img,
-html[data-mt-theme="dark"] [class*="ImageSource"] [class*="Item"] img {
-  filter: brightness(0.85) !important;
+/* 翻译页左侧「源图浏览区」:源图降暗,图片下方的底层由站点写死的 #4f4f4f 改为深色。
+   只命中 <img> 与底层色块,标注层是它们的兄弟元素,不受影响。 */
+html[data-mt-theme="dark"] .ImageTranslator__ImageViewer [data-testid="MovableArea__Image"] > img {
+  filter: brightness(0.8) !important;
+}
+html[data-mt-theme="dark"] .ImageTranslator__ImageViewer div:has(> [data-testid="MovableItem__Image"]) > div:first-child {
+  background: var(--mt-dark-bg-base) !important;
 }
 
 /* ============================================================
