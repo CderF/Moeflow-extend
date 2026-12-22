@@ -41,8 +41,7 @@ export async function saveFeishuConfig(config) {
     await chrome.storage.local.set({ feishuConfig: config });
     // Invalidate cached token AND in-memory sync context on credential change
     await chrome.storage.local.remove("feishuTenantToken");
-    _syncCtxCache = null;
-    _syncCtxCacheAt = 0;
+    invalidateSyncContext();
   }
 }
 
@@ -97,27 +96,40 @@ export async function getFeishuTenantToken() {
 }
 
 /**
+ * GET one page from the Bitable API. Throws on any failure, so that a partial read
+ * is never mistaken for an empty table (which would insert duplicate rows).
+ */
+async function readBitablePage(url, token, label) {
+  const abort = (reason) => new Error(`读取飞书${label}失败 (${reason})，已中止同步，未写入任何记录`);
+
+  let res;
+  let data;
+  try {
+    res = await fetch(url, {
+      method: "GET",
+      headers: { "Authorization": `Bearer ${token}` }
+    });
+    data = await res.json().catch(() => null);
+  } catch (e) {
+    throw abort("网络错误");
+  }
+
+  if (res.ok && data && data.code === 0 && data.data) return data.data;
+
+  // 99991663: tenant_access_token 失效，清除缓存以便下次重新鉴权
+  if (res.status === 401 || data?.code === 99991663) {
+    await chrome.storage.local.remove("feishuTenantToken");
+  }
+  throw abort(data?.code ? `错误码 ${data.code}: ${data.msg || "未知错误"}` : `HTTP ${res.status}`);
+}
+
+/**
  * Fetch table fields schema to map and validate actual column names & types
  */
 export async function getTableFields(token, appToken, tableId) {
-  try {
-    const url = `https://open.feishu.cn/open-apis/bitable/v1/apps/${appToken}/tables/${tableId}/fields?page_size=100`;
-    const res = await fetch(url, {
-      method: "GET",
-      headers: {
-        "Authorization": `Bearer ${token}`
-      }
-    });
-
-    if (!res.ok) return null;
-    const data = await res.json();
-    if (data.code !== 0 || !data.data || !Array.isArray(data.data.items)) return null;
-
-    return data.data.items; // List of { field_id, field_name, type }
-  } catch (e) {
-    console.warn("[FeishuSync] Failed to fetch table fields schema:", e);
-    return null;
-  }
+  const url = `https://open.feishu.cn/open-apis/bitable/v1/apps/${appToken}/tables/${tableId}/fields?page_size=100`;
+  const data = await readBitablePage(url, token, "列信息");
+  return Array.isArray(data.items) ? data.items : []; // List of { field_id, field_name, type }
 }
 
 /**
@@ -153,7 +165,7 @@ export async function createTableField(token, appToken, tableId, fieldName, fiel
  * Auto-ensure all required 10 standard columns exist in the target Bitable table
  */
 export async function ensureRequiredFieldsExist(token, appToken, tableId) {
-  const existingFields = (await getTableFields(token, appToken, tableId)) || [];
+  const existingFields = await getTableFields(token, appToken, tableId);
 
   const requiredColumns = [
     { name: "漫画名", type: 1 },
@@ -182,13 +194,19 @@ export async function ensureRequiredFieldsExist(token, appToken, tableId) {
     }
   }
 
+  // Rows written without a manga name can never be matched again
+  if (!existingNameSet.has("漫画名")) {
+    throw new Error("飞书表格缺少「漫画名」列且自动创建失败，已中止同步，请检查应用的编辑权限");
+  }
+
   return existingFields;
 }
 
 /**
- * Fetch ALL records of a Bitable table with page_token pagination (500 per page, capped at 20 pages)
+ * Fetch ALL records of a Bitable table with page_token pagination (500 per page, capped at 100 pages).
+ * Throws unless the whole table was read.
  */
-export async function listAllRecords(token, appToken, tableId, maxPages = 20) {
+export async function listAllRecords(token, appToken, tableId, maxPages = 100) {
   const allItems = [];
   let pageToken = "";
 
@@ -197,30 +215,15 @@ export async function listAllRecords(token, appToken, tableId, maxPages = 20) {
     url.searchParams.set("page_size", "500");
     if (pageToken) url.searchParams.set("page_token", pageToken);
 
-    try {
-      const res = await fetch(url.toString(), {
-        method: "GET",
-        headers: { "Authorization": `Bearer ${token}` }
-      });
-      if (!res.ok) break;
-      const data = await res.json();
-      if (data.code !== 0 || !data.data) break;
+    const data = await readBitablePage(url.toString(), token, "表格记录");
+    if (Array.isArray(data.items)) allItems.push(...data.items);
 
-      const items = Array.isArray(data.data.items) ? data.data.items : [];
-      allItems.push(...items);
-
-      if (data.data.has_more && data.data.page_token) {
-        pageToken = data.data.page_token;
-      } else {
-        break;
-      }
-    } catch (e) {
-      console.warn("[FeishuSync] List records pagination warning:", e);
-      break;
-    }
+    if (!data.has_more) return allItems;
+    if (!data.page_token) break;
+    pageToken = data.page_token;
   }
 
-  return allItems;
+  throw new Error("飞书表格记录未能完整读取，已中止同步，未写入任何记录");
 }
 
 /**
@@ -265,10 +268,9 @@ export async function createFeishuSyncContext() {
     throw new Error("缺少 app_token 或 table_id，请检查设置");
   }
 
-  const [actualFields, records] = await Promise.all([
-    ensureRequiredFieldsExist(token, appToken, tableId),
-    listAllRecords(token, appToken, tableId)
-  ]);
+  // Read the records first: missing columns are only created once the table is known to be readable
+  const records = await listAllRecords(token, appToken, tableId);
+  const actualFields = await ensureRequiredFieldsExist(token, appToken, tableId);
 
   const byMangaName = new Map();
   const emptyQueue = [];
@@ -307,38 +309,42 @@ export async function getOrCreateFeishuSyncContext() {
 }
 
 /**
+ * Drop the cached snapshot so the next sync re-reads the table.
+ * Needed after a failed write: the row may be gone, or the write may have landed anyway.
+ */
+function invalidateSyncContext() {
+  _syncCtxCache = null;
+  _syncCtxCacheAt = 0;
+}
+
+/**
  * Query existing records in Bitable to find row by manga name or locate an unused empty row
  */
 export async function findRecordTarget(token, appToken, tableId, mangaName) {
   if (!mangaName) return { matchRecordId: null, emptyRecordId: null };
 
-  try {
-    const items = await listAllRecords(token, appToken, tableId);
-    const cleanTarget = mangaName.trim().toLowerCase();
+  const items = await listAllRecords(token, appToken, tableId);
+  const cleanTarget = mangaName.trim().toLowerCase();
 
-    let matchRecordId = null;
-    let emptyRecordId = null;
+  let matchRecordId = null;
+  let emptyRecordId = null;
 
-    for (const item of items) {
-      const fields = item.fields || {};
+  for (const item of items) {
+    const fields = item.fields || {};
 
-      if (Object.keys(fields).length === 0) {
-        if (!emptyRecordId) emptyRecordId = item.record_id;
-        continue;
-      }
-
-      const nameVal = extractRecordMangaName(fields);
-      if (nameVal && nameVal.trim().toLowerCase() === cleanTarget) {
-        matchRecordId = item.record_id;
-        break;
-      }
+    if (Object.keys(fields).length === 0) {
+      if (!emptyRecordId) emptyRecordId = item.record_id;
+      continue;
     }
 
-    return { matchRecordId, emptyRecordId };
-  } catch (err) {
-    console.warn("[FeishuSync] Failed to search record target:", err);
-    return { matchRecordId: null, emptyRecordId: null };
+    const nameVal = extractRecordMangaName(fields);
+    if (nameVal && nameVal.trim().toLowerCase() === cleanTarget) {
+      matchRecordId = item.record_id;
+      break;
+    }
   }
+
+  return { matchRecordId, emptyRecordId };
 }
 
 /**
@@ -527,27 +533,34 @@ export async function batchUpsertMangasToFeishu(rows, ctx) {
   const { token, appToken, tableId, actualFields } = ctx;
 
   // Partition rows into those with an existing record and those that need creation
-  const toUpdate = []; // { record_id, fields, mangaName }
-  const toCreate = []; // { fields, mangaName }
+  const toUpdate = []; // { record_id, fields, mangaName, cleanTarget }
+  const toCreate = []; // { fields, mangaName, cleanTarget }
+  const pending = new Map(); // cleanTarget -> entry, so one batch never writes the same manga twice
+  let usedEmptyCount = 0;
 
   for (const row of rows) {
     if (!row || !row.mangaName) continue;
     const fieldsPayload = buildSmartFieldsPayload(row, actualFields);
     const cleanTarget = row.mangaName.trim().toLowerCase();
-    const matchRecordId = ctx.byMangaName.get(cleanTarget) || null;
 
-    if (matchRecordId) {
-      toUpdate.push({ record_id: matchRecordId, fields: fieldsPayload, mangaName: row.mangaName });
-    } else {
-      // Consume a pre-allocated empty row when available
-      const emptyRecordId = ctx.emptyQueue.length > 0 ? ctx.emptyQueue.shift() : null;
-      if (emptyRecordId) {
-        ctx.byMangaName.set(cleanTarget, emptyRecordId);
-        toUpdate.push({ record_id: emptyRecordId, fields: fieldsPayload, mangaName: row.mangaName });
-      } else {
-        toCreate.push({ fields: fieldsPayload, mangaName: row.mangaName });
-      }
+    if (pending.has(cleanTarget)) {
+      pending.get(cleanTarget).fields = fieldsPayload;
+      continue;
     }
+
+    const entry = { fields: fieldsPayload, mangaName: row.mangaName, cleanTarget };
+    pending.set(cleanTarget, entry);
+
+    // Match by manga name first, otherwise reuse a pre-allocated empty row.
+    // The snapshot itself is only updated after the write succeeds.
+    const recordId = ctx.byMangaName.get(cleanTarget) || ctx.emptyQueue[usedEmptyCount];
+    if (!recordId) {
+      toCreate.push(entry);
+      continue;
+    }
+    if (!ctx.byMangaName.has(cleanTarget)) usedEmptyCount++;
+    entry.record_id = recordId;
+    toUpdate.push(entry);
   }
 
   const results = [];
@@ -575,7 +588,9 @@ export async function batchUpsertMangasToFeishu(rows, ctx) {
         for (const r of toUpdate) results.push({ success: false, mangaName: r.mangaName, error: errMsg });
       } else {
         successCount += toUpdate.length;
+        ctx.emptyQueue.splice(0, usedEmptyCount);
         for (const r of toUpdate) {
+          ctx.byMangaName.set(r.cleanTarget, r.record_id);
           results.push({ action: "updated", success: true, recordId: r.record_id, mangaName: r.mangaName });
         }
       }
@@ -609,7 +624,8 @@ export async function batchUpsertMangasToFeishu(rows, ctx) {
         successCount += toCreate.length;
         toCreate.forEach((r, i) => {
           const newRecordId = createdRecords[i]?.record_id;
-          if (newRecordId) ctx.byMangaName.set(r.mangaName.trim().toLowerCase(), newRecordId);
+          if (newRecordId) ctx.byMangaName.set(r.cleanTarget, newRecordId);
+          else invalidateSyncContext();
           results.push({ action: "created", success: true, recordId: newRecordId, mangaName: r.mangaName });
         });
       }
@@ -618,6 +634,8 @@ export async function batchUpsertMangasToFeishu(rows, ctx) {
       for (const r of toCreate) results.push({ success: false, mangaName: r.mangaName, error: e.message });
     }
   }
+
+  if (firstErrorMsg) invalidateSyncContext();
 
   return { successCount, firstErrorMsg, results };
 }
