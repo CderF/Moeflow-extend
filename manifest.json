@@ -24,6 +24,7 @@
   },
   "host_permissions": [
     "https://moetran.com/*",
+    "http://moetran.com/*",
     "https://api.moetran.com/*",
     "https://*.m-t.pics/*",
     "https://c01.m-t.pics/*",

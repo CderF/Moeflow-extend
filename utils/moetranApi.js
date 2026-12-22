@@ -6,81 +6,40 @@
 const API_BASE_URL = "https://api.moetran.com";
 export const TEAM_PLANTATION_ID = "6500669ca33c76075e705f00"; // 种植园汉化组 Team ID
 
+export const AUTH_COOKIE_NAME = "token";
+const SITE_URL = "https://moetran.com";
+
 /**
- * Get active auth token from chrome.cookies or chrome.storage
+ * Thrown when the user has to sign in on moetran.com (again)
  */
-async function getAuthToken() {
-  // 1. Try reading from chrome.storage.local
-  if (typeof chrome !== "undefined" && chrome.storage) {
-    const { userToken } = await chrome.storage.local.get("userToken");
-    if (userToken) return userToken;
+export class AuthError extends Error {
+  constructor(message) {
+    super(message);
+    this.name = "AuthError";
   }
-
-  // 2. Dynamic JWT token extraction from any open moetran.com tab via executeScript
-  try {
-    if (typeof chrome !== "undefined" && chrome.tabs && chrome.scripting) {
-      const tabs = await chrome.tabs.query({ url: ["https://moetran.com/*", "https://*.moetran.com/*"] });
-      if (tabs && tabs.length > 0) {
-        const results = await chrome.scripting.executeScript({
-          target: { tabId: tabs[0].id },
-          func: () => {
-            for (const key of ["token", "jwt", "auth_token", "access_token", "userToken"]) {
-              const val = localStorage.getItem(key);
-              if (val && val.includes("eyJ")) {
-                const match = val.match(/eyJ[a-zA-Z0-9_-]+\.[a-zA-Z0-9_-]+\.[a-zA-Z0-9_-]+/);
-                if (match) return match[0];
-              }
-            }
-            for (let i = 0; i < localStorage.length; i++) {
-              const k = localStorage.key(i);
-              const val = localStorage.getItem(k);
-              if (val && typeof val === "string" && val.includes("eyJ")) {
-                const match = val.match(/eyJ[a-zA-Z0-9_-]+\.[a-zA-Z0-9_-]+\.[a-zA-Z0-9_-]+/);
-                if (match) return match[0];
-              }
-            }
-            return null;
-          }
-        });
-        if (results && results[0] && results[0].result) {
-          const token = results[0].result;
-          if (chrome.storage) {
-            await chrome.storage.local.set({ userToken: token });
-          }
-          return token;
-        }
-      }
-    }
-  } catch (e) {
-    console.warn("[MoetranAPI] Tab scripting token extraction warning:", e);
-  }
-
-  // 3. Fallback to scanning cookies
-  try {
-    if (typeof chrome !== "undefined" && chrome.cookies) {
-      const cookies = await chrome.cookies.getAll({ url: "https://moetran.com" });
-      for (const c of cookies) {
-        if (c.value && c.value.includes("eyJ")) {
-          const match = c.value.match(/eyJ[a-zA-Z0-9_-]+\.[a-zA-Z0-9_-]+\.[a-zA-Z0-9_-]+/);
-          if (match) return match[0];
-        }
-      }
-    }
-  } catch (e) {
-    console.warn("[MoetranAPI] Cookie access error:", e);
-  }
-
-  return null;
 }
 
 /**
- * Fetch helper with Authorization token & timeout protection (returns response json and headers)
+ * Read the auth token from the site's own cookie. It is deliberately never cached,
+ * so the extension always follows the login state of moetran.com.
  */
-async function fetchWithAuthFull(endpoint, options = {}) {
+export async function getAuthToken() {
+  const cookie = await chrome.cookies.get({ url: SITE_URL, name: AUTH_COOKIE_NAME });
+  return cookie?.value || null;
+}
+
+/**
+ * Fetch helper with Authorization token & timeout protection (returns response json and headers).
+ * A 401 is retried once when the site already holds a newer token.
+ */
+async function fetchWithAuthFull(endpoint, options = {}, rejectedToken = null) {
   const token = await getAuthToken();
 
   if (!token) {
-    throw new Error("未获取到登录 Token，请先在浏览器中登录 moetran.com");
+    throw new AuthError("未检测到登录状态，请先在浏览器中登录 moetran.com");
+  }
+  if (token === rejectedToken) {
+    throw new AuthError("登录已失效，请在 moetran.com 重新登录");
   }
 
   const headers = {
@@ -101,6 +60,10 @@ async function fetchWithAuthFull(endpoint, options = {}) {
 
     clearTimeout(timeoutId);
 
+    if (response.status === 401) {
+      if (rejectedToken) throw new AuthError("登录已失效，请在 moetran.com 重新登录");
+      return await fetchWithAuthFull(endpoint, options, token);
+    }
     if (!response.ok) {
       throw new Error(`Moetran API error (${response.status}): ${response.statusText}`);
     }
@@ -649,6 +612,7 @@ export async function getSingleProjectDetail(projectId) {
       return formatSingleProjectStats(projData);
     }
   } catch (err) {
+    if (err instanceof AuthError) throw err;
     console.warn(`[MoetranAPI] Failed to fetch project ${projectId} directly:`, err);
   }
 
