@@ -1956,7 +1956,7 @@ function renderMojiResults(res, query) {
         <div style="font-size: 28px; margin-bottom: 8px;">🔍</div>
         <div class="mt-jdict-notfound-title">MOJi 辞書未找到与“${escapeHtml(query)}”匹配的词条</div>
         <div class="mt-jdict-notfound-sub">您可以尝试切换到“日日 (Weblio国語)”Tab 查询 Weblio 国语词典，或前往 MOJi 官网。</div>
-        <a href="${targetUrl}" target="_blank" rel="noopener noreferrer" class="mt-jdict-link-btn">在 MOJi 辞書网页版中查看 ↗</a>
+        <a href="${escapeHtml(targetUrl)}" target="_blank" rel="noopener noreferrer" class="mt-jdict-link-btn">在 MOJi 辞書网页版中查看 ↗</a>
       </div>
     `;
     return;
@@ -2021,10 +2021,74 @@ function renderMojiResults(res, query) {
     <div style="display:flex; flex-direction:column; gap:10px;">
       ${htmlContent}
       <div class="mt-jdict-footer-link">
-        <a href="${targetUrl}" target="_blank" rel="noopener noreferrer" class="mt-jdict-link-btn">在 MOJi 辞書查看完整原网页 ↗</a>
+        <a href="${escapeHtml(targetUrl)}" target="_blank" rel="noopener noreferrer" class="mt-jdict-link-btn">在 MOJi 辞書查看完整原网页 ↗</a>
       </div>
     </div>
   `;
+}
+
+// 词条来自外部网站：只重建白名单内的标签和属性，不把原始 HTML 插入页面
+const SAFE_ENTRY_TAGS = new Set([
+  "A", "ABBR", "B", "BDI", "BLOCKQUOTE", "BR", "CITE", "CODE", "DD", "DEL", "DIV", "DL", "DT", "EM",
+  "FIGCAPTION", "FIGURE", "H1", "H2", "H3", "H4", "H5", "H6", "HR", "I", "IMG", "LI", "OL", "P", "PRE",
+  "RP", "RT", "RUBY", "S", "SECTION", "SMALL", "SPAN", "STRONG", "SUB", "SUP", "TABLE", "TBODY", "TD",
+  "TFOOT", "TH", "THEAD", "TR", "U", "UL", "WBR"
+]);
+const DROPPED_ENTRY_TAGS = new Set([
+  "SCRIPT", "STYLE", "IFRAME", "OBJECT", "EMBED", "NOSCRIPT", "TEMPLATE", "TEXTAREA", "SELECT", "BUTTON",
+  "SVG", "MATH", "VIDEO", "AUDIO"
+]);
+const SAFE_ENTRY_IMAGE_HOSTS = ["weblio.jp", "wikimedia.org", "wikipedia.org"];
+
+function toSafeUrl(value, baseUrl, protocols) {
+  if (!value) return null;
+  try {
+    const url = new URL(value, baseUrl);
+    return protocols.includes(url.protocol) ? url : null;
+  } catch (e) {
+    return null;
+  }
+}
+
+function appendSafeChildren(source, target, baseUrl) {
+  source.childNodes.forEach(node => {
+    if (node.nodeType === Node.TEXT_NODE) {
+      target.appendChild(document.createTextNode(node.textContent));
+      return;
+    }
+    if (node.nodeType !== Node.ELEMENT_NODE) return;
+
+    const tag = node.tagName.toUpperCase();
+    if (DROPPED_ENTRY_TAGS.has(tag)) return;
+    if (node.style && (node.style.display === "none" || node.style.visibility === "hidden")) return;
+    if (!SAFE_ENTRY_TAGS.has(tag)) {
+      appendSafeChildren(node, target, baseUrl);
+      return;
+    }
+
+    const el = document.createElement(tag);
+    if (tag === "IMG") {
+      const url = toSafeUrl(node.getAttribute("src"), baseUrl, ["https:"]);
+      if (!url || !SAFE_ENTRY_IMAGE_HOSTS.some(h => url.hostname === h || url.hostname.endsWith("." + h))) return;
+      el.src = url.href;
+      el.alt = node.getAttribute("alt") || "";
+    } else if (tag === "A") {
+      const url = toSafeUrl(node.getAttribute("href"), baseUrl, ["https:", "http:"]);
+      if (url) {
+        el.href = url.href;
+        el.target = "_blank";
+        el.rel = "noopener noreferrer";
+      }
+    }
+    ["colspan", "rowspan", "width", "height"].forEach(name => {
+      const value = node.getAttribute(name);
+      if (value && /^\d{1,4}%?$/.test(value)) el.setAttribute(name, value);
+    });
+    if (node.classList.contains("midashigo")) el.className = "midashigo";
+
+    appendSafeChildren(node, el, baseUrl);
+    target.appendChild(el);
+  });
 }
 
 function parseAndRenderWeblio(html, dictType, query, targetUrl) {
@@ -2055,7 +2119,7 @@ function parseAndRenderWeblio(html, dictType, query, targetUrl) {
           <div style="font-size: 28px; margin-bottom: 8px;">🔍</div>
           <div class="mt-jdict-notfound-title">未找到与“${escapeHtml(query)}”匹配的词条</div>
           <div class="mt-jdict-notfound-sub">您可以切换顶部的词典分类（如从“日中”切换到“日日”），或在 Weblio 官网直接查看。</div>
-          <a href="${targetUrl}" target="_blank" rel="noopener noreferrer" class="mt-jdict-link-btn">在 Weblio 网页版中查看 ↗</a>
+          <a href="${escapeHtml(targetUrl)}" target="_blank" rel="noopener noreferrer" class="mt-jdict-link-btn">在 Weblio 网页版中查看 ↗</a>
         </div>
       `;
       return;
@@ -2066,35 +2130,23 @@ function parseAndRenderWeblio(html, dictType, query, targetUrl) {
       kijiNodes = doc.querySelectorAll("#main");
     }
 
-    let htmlContent = "";
-    if (kijiNodes && kijiNodes.length > 0) {
-      kijiNodes.forEach(node => {
-        node.querySelectorAll("a").forEach(a => {
-          const href = a.getAttribute("href");
-          if (href) {
-            if (href.startsWith("/")) {
-              a.href = (dictType === "ja" ? "https://www.weblio.jp" : "https://cjjc.weblio.jp") + href;
-            }
-            a.target = "_blank";
-            a.rel = "noopener noreferrer";
-          } else {
-            a.removeAttribute("href");
-          }
-        });
-        htmlContent += `<div class="mt-jdict-card">${node.innerHTML}</div>`;
-      });
-    } else {
-      htmlContent = `<div class="mt-jdict-card">${doc.body.innerHTML}</div>`;
-    }
+    const baseUrl = targetUrl || (dictType === "ja" ? "https://www.weblio.jp/" : "https://cjjc.weblio.jp/");
+    const sourceNodes = kijiNodes.length > 0 ? Array.from(kijiNodes) : [doc.body];
+    const cards = sourceNodes.map(node => {
+      const card = document.createElement("div");
+      card.className = "mt-jdict-card";
+      appendSafeChildren(node, card, baseUrl);
+      return card;
+    });
 
     bodyElem.innerHTML = `
       <div style="display:flex; flex-direction:column; gap:10px;">
-        ${htmlContent}
         <div class="mt-jdict-footer-link">
-          <a href="${targetUrl}" target="_blank" rel="noopener noreferrer" class="mt-jdict-link-btn">在 Weblio 查看完整原网页 ↗</a>
+          <a href="${escapeHtml(targetUrl)}" target="_blank" rel="noopener noreferrer" class="mt-jdict-link-btn">在 Weblio 查看完整原网页 ↗</a>
         </div>
       </div>
     `;
+    bodyElem.firstElementChild.prepend(...cards);
   } catch (err) {
     console.error("[MT] Parse Weblio error:", err);
     renderJdictError("解析词条时出错", targetUrl);
@@ -2108,7 +2160,7 @@ function renderJdictError(errMsg, targetUrl) {
     <div class="mt-jdict-notfound">
       <div style="font-size: 28px; margin-bottom: 8px;">⚠️</div>
       <div class="mt-jdict-notfound-title">${escapeHtml(errMsg)}</div>
-      ${targetUrl ? `<a href="${targetUrl}" target="_blank" rel="noopener noreferrer" class="mt-jdict-link-btn">直接前往 Weblio 查看 ↗</a>` : ""}
+      ${targetUrl ? `<a href="${escapeHtml(targetUrl)}" target="_blank" rel="noopener noreferrer" class="mt-jdict-link-btn">直接前往 Weblio 查看 ↗</a>` : ""}
     </div>
   `;
 }
@@ -2158,7 +2210,7 @@ function renderMwikiError(errMsg, targetUrl) {
   if (!bodyElem) return;
 
   let linkBtn = targetUrl
-    ? `<a href="${targetUrl}" target="_blank" rel="noopener noreferrer" class="mt-mwiki-link-btn">前往网页端搜索 ↗</a>`
+    ? `<a href="${escapeHtml(targetUrl)}" target="_blank" rel="noopener noreferrer" class="mt-mwiki-link-btn">前往网页端搜索 ↗</a>`
     : "";
 
   bodyElem.innerHTML = `
@@ -2186,7 +2238,7 @@ function renderMoegirlResults(res, query) {
         <div style="font-size: 28px; margin-bottom: 8px;">🔍</div>
         <div class="mt-mwiki-notfound-title">萌娘百科未找到与“${escapeHtml(query)}”匹配的词条</div>
         <div class="mt-mwiki-notfound-sub">您可以尝试切换到“Pixiv百科”Tab 查询，或直接前往萌娘百科。</div>
-        <a href="${targetUrl}" target="_blank" rel="noopener noreferrer" class="mt-mwiki-link-btn">在萌娘百科网页版查看 ↗</a>
+        <a href="${escapeHtml(targetUrl)}" target="_blank" rel="noopener noreferrer" class="mt-mwiki-link-btn">在萌娘百科网页版查看 ↗</a>
       </div>
     `;
     return;
@@ -2231,7 +2283,7 @@ function renderMoegirlResults(res, query) {
       ${mainCardHtml}
       ${subItemsHtml}
       <div class="mt-mwiki-footer-link">
-        <a href="${targetUrl}" target="_blank" rel="noopener noreferrer" class="mt-mwiki-link-btn">在萌娘百科查看原网页 ↗</a>
+        <a href="${escapeHtml(targetUrl)}" target="_blank" rel="noopener noreferrer" class="mt-mwiki-link-btn">在萌娘百科查看原网页 ↗</a>
       </div>
     </div>
   `;
@@ -2268,7 +2320,7 @@ function parseAndRenderPixiv(res, query, targetUrl) {
             <div style="font-size: 28px; margin-bottom: 8px;">🔍</div>
             <div class="mt-mwiki-notfound-title">Pixiv百科未找到与“${escapeHtml(query)}”匹配的词条</div>
             <div class="mt-mwiki-notfound-sub">您可以尝试切换到“萌娘百科”Tab 查询，或直接前往 Pixiv 百科事典。</div>
-            <a href="${targetUrl}" target="_blank" rel="noopener noreferrer" class="mt-mwiki-link-btn">在 Pixiv 百科查看原网页 ↗</a>
+            <a href="${escapeHtml(targetUrl)}" target="_blank" rel="noopener noreferrer" class="mt-mwiki-link-btn">在 Pixiv 百科查看原网页 ↗</a>
           </div>
         `;
         return;
@@ -2311,7 +2363,7 @@ function parseAndRenderPixiv(res, query, targetUrl) {
         ${summaryHtml}
       </div>
       <div class="mt-mwiki-footer-link">
-        <a href="${targetUrl}" target="_blank" rel="noopener noreferrer" class="mt-mwiki-link-btn">在 Pixiv 百科查看原网页 ↗</a>
+        <a href="${escapeHtml(targetUrl)}" target="_blank" rel="noopener noreferrer" class="mt-mwiki-link-btn">在 Pixiv 百科查看原网页 ↗</a>
       </div>
     </div>
   `;
