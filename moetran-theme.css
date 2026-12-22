@@ -936,6 +936,9 @@ html[data-mt-theme="dark"] .ant-radio-button-wrapper-checked {
 html[data-mt-theme="dark"] .ant-radio-button-wrapper:not(.ant-radio-button-wrapper-checked):not(.ant-radio-button-wrapper-disabled):hover {
   background-color: var(--mt-dark-bg-hover) !important;
 }
+html[data-mt-theme="dark"] .ant-radio-button-wrapper-checked:not(.ant-radio-button-wrapper-disabled):hover {
+  background-color: rgba(0, 122, 255, 0.5) !important;
+}
 html[data-mt-theme="dark"] .ant-radio-button-wrapper-disabled,
 html[data-mt-theme="dark"] .ant-select-disabled .ant-select-selection-item {
   color: var(--mt-dark-text-sub) !important;
@@ -947,6 +950,12 @@ html[data-mt-theme="dark"] .ant-select-selector {
 }
 html[data-mt-theme="dark"] .ant-select:not(.ant-select-disabled):hover .ant-select-selector {
   border-color: var(--mt-dark-hover-line) !important;
+}
+html[data-mt-theme="dark"] .ant-select-focused:not(.ant-select-disabled) .ant-select-selector {
+  border-color: var(--mt-dark-link) !important;
+}
+html[data-mt-theme="dark"] .ant-upload-list-item:hover .ant-upload-list-item-info {
+  background-color: var(--mt-dark-bg-hover) !important;
 }
 html[data-mt-theme="dark"] .ant-spin-container::after {
   background-color: var(--mt-dark-bg-base) !important;
