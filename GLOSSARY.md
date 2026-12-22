@@ -26,6 +26,6 @@ _Avoid_: 快捷键(单独提「快捷键」时易与槽位概念混淆)。
 
 ### 源图浏览区
 
-翻译页(给图片添加标点并附上翻译)左侧展示待翻译源图的区域,对应站点 `[class*="ImageSourceViewer"]` / `[class*="Viewer"]`(`content.js` 与主题 CSS 均按此选择器定位)。深色模式下可对其中的源图做降暗(`filter: brightness`),背景保持不变,标注/批注层不受影响。
+翻译页(给图片添加标点并附上翻译)左侧展示待翻译源图的区域,对应站点 `.ImageTranslator__ImageViewer`(注意:`ImageSourceViewer` 是右侧的翻译列表,不是源图浏览区)。深色模式下对其中的源图做降暗(`filter: brightness`),并把图片下方的底层改为深色,标注/批注层不受影响。
 
 _Avoid_: 图片显示区域、图片区。
