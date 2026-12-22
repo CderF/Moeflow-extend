@@ -161,6 +161,112 @@ async function upsertRowsToFeishu(rows) {
   return await batchUpsertMangasToFeishu(rows, ctx);
 }
 
+/**
+ * Sync the manga that a project belongs to into Feishu
+ */
+async function syncProjectToFeishu(projectId) {
+  try {
+    const result = await enqueueFeishuSync(async () => {
+      await assertFeishuConfigured();
+
+      // 1. Fetch team-wide project list (uses 30s in-memory cache)
+      const teamProjects = await getCachedTeamProjects();
+      if (!teamProjects || teamProjects.length === 0) {
+        return { error: "未在种植园汉化组找到任何项目" };
+      }
+
+      // 2. Locate target project to verify team membership and extract manga name
+      const targetProj = teamProjects.find(p => String(p.id || p._id) === String(projectId));
+      if (!targetProj) {
+        return { skipped: true };
+      }
+
+      // 3. Extract manga name and filter ALL chapter projects belonging to this manga
+      const mangaName = extractMangaName(targetProj);
+      if (!mangaName) {
+        return { error: "无法从项目名称中解析漫画名" };
+      }
+
+      const mangaProjects = teamProjects.filter(p => extractMangaName(p) === mangaName);
+      if (mangaProjects.length === 0) {
+        return { error: "未找到该漫画的相关章节" };
+      }
+
+      // 4. Build Feishu row using ALL chapters of this manga for 100% consistent latest/current calculation
+      const rows = await buildRowsWithMembers(mangaProjects);
+      if (rows.length === 0) {
+        return { error: "构建飞书行数据失败" };
+      }
+
+      // 5. Upsert ONLY this manga's row into Feishu Bitable
+      const { successCount, firstErrorMsg, results } = await upsertRowsToFeishu(rows);
+      if (successCount > 0) {
+        return { result: results.find(r => r.success) || results[0] };
+      }
+      return { error: firstErrorMsg || "同步失败，无法写入飞书表格" };
+    });
+
+    if (result.skipped) {
+      return { success: true, skipped: true, message: "该项目不属于种植园汉化组，已跳过飞书同步" };
+    } else if (result.result) {
+      return { success: true, result: result.result };
+    } else {
+      return { success: false, error: result.error || "同步失败" };
+    }
+  } catch (syncErr) {
+    console.warn("[Background] Sync single project to Feishu failed:", syncErr);
+    return { success: false, error: syncErr.message };
+  }
+}
+
+// Automatic Feishu sync when a tab leaves a project. Tab events are used instead of page events
+// because a message sent by a closing page is lost while the service worker is asleep.
+const OPEN_PROJECTS_KEY = "openProjects"; // { [tabId]: projectId }
+let openProjectsQueue = Promise.resolve();
+
+/**
+ * Record what a tab shows now, and sync the project it has just left.
+ * @param {number} tabId
+ * @param {string|null} url New URL of the tab, or null when it was closed
+ */
+function trackTabProject(tabId, url) {
+  const run = openProjectsQueue.then(async () => {
+    const { [OPEN_PROJECTS_KEY]: openProjects = {} } = await chrome.storage.session.get(OPEN_PROJECTS_KEY);
+    const previous = openProjects[tabId] || null;
+    // 图片翻译页的网址不含项目 ID，从项目页进入后仍视为在该项目中
+    if (previous && url && /^https:\/\/([^/]+\.)?moetran\.com\/image-translator\//.test(url)) return null;
+
+    const match = url && url.match(/^https:\/\/(?:[^/]+\.)?moetran\.com\/.*?(?:projects|workspace|editor)\/([a-fA-F0-9]{24})/);
+    const current = match ? match[1] : null;
+    if (current === previous) return null;
+
+    if (current) openProjects[tabId] = current;
+    else delete openProjects[tabId];
+    await chrome.storage.session.set({ [OPEN_PROJECTS_KEY]: openProjects });
+    return previous;
+  });
+  openProjectsQueue = run.catch(() => {});
+
+  return run.then(async (leftProjectId) => {
+    if (!leftProjectId) return;
+    // 离开后不会再有下一次同步，不能使用缓存中的旧进度
+    _teamProjCache = null;
+    await syncProjectToFeishu(leftProjectId);
+  }).catch((e) => console.warn("[Background] Leave-project sync failed:", e));
+}
+
+async function trackOpenTabs() {
+  const tabs = await chrome.tabs.query({ url: ["https://moetran.com/*", "https://*.moetran.com/*"] });
+  for (const tab of tabs) trackTabProject(tab.id, tab.url);
+}
+
+chrome.runtime.onInstalled.addListener(trackOpenTabs);
+chrome.runtime.onStartup.addListener(trackOpenTabs);
+chrome.tabs.onUpdated.addListener((tabId, changeInfo) => {
+  if (changeInfo.url) trackTabProject(tabId, changeInfo.url);
+});
+chrome.tabs.onRemoved.addListener((tabId) => trackTabProject(tabId, null));
+
 // Message Listener for Extension Communication
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   (async () => {
@@ -295,58 +401,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
             sendResponse({ success: false, error: "未提供项目 ID" });
             break;
           }
-          try {
-            const result = await enqueueFeishuSync(async () => {
-              await assertFeishuConfigured();
-
-              // 1. Fetch team-wide project list (uses 30s in-memory cache)
-              const teamProjects = await getCachedTeamProjects();
-              if (!teamProjects || teamProjects.length === 0) {
-                return { error: "未在种植园汉化组找到任何项目" };
-              }
-
-              // 2. Locate target project to verify team membership and extract manga name
-              const targetProj = teamProjects.find(p => String(p.id || p._id) === String(projectId));
-              if (!targetProj) {
-                return { skipped: true };
-              }
-
-              // 3. Extract manga name and filter ALL chapter projects belonging to this manga
-              const mangaName = extractMangaName(targetProj);
-              if (!mangaName) {
-                return { error: "无法从项目名称中解析漫画名" };
-              }
-
-              const mangaProjects = teamProjects.filter(p => extractMangaName(p) === mangaName);
-              if (mangaProjects.length === 0) {
-                return { error: "未找到该漫画的相关章节" };
-              }
-
-              // 4. Build Feishu row using ALL chapters of this manga for 100% consistent latest/current calculation
-              const rows = await buildRowsWithMembers(mangaProjects);
-              if (rows.length === 0) {
-                return { error: "构建飞书行数据失败" };
-              }
-
-              // 5. Upsert ONLY this manga's row into Feishu Bitable
-              const { successCount, firstErrorMsg, results } = await upsertRowsToFeishu(rows);
-              if (successCount > 0) {
-                return { result: results.find(r => r.success) || results[0] };
-              }
-              return { error: firstErrorMsg || "同步失败，无法写入飞书表格" };
-            });
-
-            if (result.skipped) {
-              sendResponse({ success: true, skipped: true, message: "该项目不属于种植园汉化组，已跳过飞书同步" });
-            } else if (result.result) {
-              sendResponse({ success: true, result: result.result });
-            } else {
-              sendResponse({ success: false, error: result.error || "同步失败" });
-            }
-          } catch (syncErr) {
-            console.warn("[Background] Sync single project to Feishu failed:", syncErr);
-            sendResponse({ success: false, error: syncErr.message });
-          }
+          sendResponse(await syncProjectToFeishu(projectId));
           break;
         }
 
