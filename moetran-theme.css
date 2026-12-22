@@ -4,7 +4,9 @@
   --mt-dark-bg-base: #121214;
   --mt-dark-bg-elevated: #1c1c1e;
   --mt-dark-bg-card: #242428;
-  --mt-dark-bg-hover: #2c2c30;
+  --mt-dark-bg-hover: #3a3a42;
+  --mt-dark-hover-line: rgba(100, 181, 255, 0.75);
+  --mt-dark-link: #64b5ff;
   --mt-dark-bg-input: #1a1a1c;
   --mt-dark-border: rgba(255, 255, 255, 0.12);
   --mt-dark-text-main: #f2f2f7;
@@ -335,12 +337,10 @@ html[data-mt-theme="dark"] [class*="Resizer"] {
 
 /* 3. Image Hover White Glow -> Dark Blue */
 /* 将图片、卡片的悬浮白色发光替换为深蓝色溢光 */
-html[data-mt-theme="dark"] [class*="ImageSourceViewer"] [class*="Item"]:hover,
-html[data-mt-theme="dark"] [class*="ImageSourceViewer"] [class*="Card"]:hover,
 html[data-mt-theme="dark"] .ant-card:hover,
-html[data-mt-theme="dark"] [class*="Card"]:hover,
-html[data-mt-theme="dark"] [class*="Image"]:hover {
-  box-shadow: 0 8px 24px rgba(0, 122, 255, 0.45) !important;
+html[data-mt-theme="dark"] .ProjectItem:hover,
+html[data-mt-theme="dark"] .FileItem:hover {
+  box-shadow: 0 0 0 1px var(--mt-dark-hover-line), 0 6px 20px rgba(0, 122, 255, 0.35) !important;
 }
 
 /* 4. Proofreading Mode Black Text */
@@ -371,7 +371,7 @@ html[data-mt-theme="dark"] .v-btn {
 }
 html[data-mt-theme="dark"] .translation-workspace button:hover:not(.ant-btn-primary):not([class*="primary"]),
 html[data-mt-theme="dark"] [class*="ImageSource"] button:hover {
-  background-color: var(--mt-dark-bg-elevated) !important;
+  background-color: #4a4a54 !important;
 }
 
 /* 6. Image Viewer Floating Controls (Toolbar, Pagination, Settings) */
@@ -544,13 +544,6 @@ html[data-mt-theme="dark"] [class*="SegmentItem"]:hover,
 html[data-mt-theme="dark"] [class*="ProofreadRow"]:hover,
 html[data-mt-theme="dark"] [class*="SourceRow"]:hover {
   background-color: var(--mt-dark-bg-hover) !important;
-}
-
-/* 8-n. 通用兜底规则：所有 Ant Design 悬浮态 active 样式 */
-/* 确保任何 active 态的 ant-* 组件都使用深色背景 */
-html[data-mt-theme="dark"] [class^="ant-"]:hover:not([disabled]):not(.ant-btn-primary):not(.ant-btn-dangerous):not([class*="-selected"]):not([class*="-active"]) {
-  background-color: var(--mt-dark-bg-hover) !important;
-  color: var(--mt-dark-text-main) !important;
 }
 
 /* ============================================================
@@ -799,79 +792,6 @@ html[data-mt-theme="dark"] #app  [class*="Team__ProjectSetList"] .ListItem--acti
 }
 
 /* ============================================================
-   11. Hover Text-Color Inversion Strategy
-   ============================================================
-   策略转变：不再对抗框架的浅灰底色，
-   改为在 hover 时将文字强制切换为深色，
-   利用「浅灰底 + 黑字」的高对比度保证可读性。
-
-   目标区域：
-     • Dashboard__CollapsibleMenu 下所有 List__Items 子项
-     • Team__ProjectSetList（含 css-* 生成类）下所有 List__Items 子项
-
-   选择器策略：
-     1. 锚定 #root / #app（specificity +100，必胜框架）
-     2. 用 :hover 直接子元素 + * 后代通配，覆盖所有嵌套文字节点
-     3. :not([class*="--active"]) 排除选中项，保留蓝色高亮
-   ============================================================ */
-
-/* ---- 11-a. Dashboard__CollapsibleMenu ---- */
-html[data-mt-theme="dark"] #root .Dashboard__CollapsibleMenu .List__Items > div:hover:not([class*="--active"]),
-html[data-mt-theme="dark"] #root .Dashboard__CollapsibleMenu .List__Items > div:hover:not([class*="--active"]) *,
-html[data-mt-theme="dark"] #root .Dashboard__CollapsibleMenu .List__Items > li:hover:not([class*="--active"]),
-html[data-mt-theme="dark"] #root .Dashboard__CollapsibleMenu .List__Items > li:hover:not([class*="--active"]) *,
-html[data-mt-theme="dark"] #root .Dashboard__CollapsibleMenu .List__Items > a:hover:not([class*="--active"]),
-html[data-mt-theme="dark"] #root .Dashboard__CollapsibleMenu .List__Items > a:hover:not([class*="--active"]) *,
-html[data-mt-theme="dark"] #root .Dashboard__CollapsibleMenu .List__Items > span:hover:not([class*="--active"]),
-html[data-mt-theme="dark"] #root .Dashboard__CollapsibleMenu .List__Items > span:hover:not([class*="--active"]) *,
-html[data-mt-theme="dark"] #app  .Dashboard__CollapsibleMenu .List__Items > div:hover:not([class*="--active"]),
-html[data-mt-theme="dark"] #app  .Dashboard__CollapsibleMenu .List__Items > div:hover:not([class*="--active"]) *,
-html[data-mt-theme="dark"] #app  .Dashboard__CollapsibleMenu .List__Items > li:hover:not([class*="--active"]),
-html[data-mt-theme="dark"] #app  .Dashboard__CollapsibleMenu .List__Items > li:hover:not([class*="--active"]) *,
-html[data-mt-theme="dark"] #app  .Dashboard__CollapsibleMenu .List__Items > a:hover:not([class*="--active"]),
-html[data-mt-theme="dark"] #app  .Dashboard__CollapsibleMenu .List__Items > a:hover:not([class*="--active"]) *,
-html[data-mt-theme="dark"] #app  .Dashboard__CollapsibleMenu .List__Items > span:hover:not([class*="--active"]),
-html[data-mt-theme="dark"] #app  .Dashboard__CollapsibleMenu .List__Items > span:hover:not([class*="--active"]) * {
-  color: rgba(0, 0, 0, 0.85) !important;
-}
-
-/* ---- 11-b. Team__ProjectSetList（含 css-* 哈希类）---- */
-html[data-mt-theme="dark"] #root [class*="Team__ProjectSetList"] .List__Items > div:hover:not([class*="--active"]),
-html[data-mt-theme="dark"] #root [class*="Team__ProjectSetList"] .List__Items > div:hover:not([class*="--active"]) *,
-html[data-mt-theme="dark"] #root [class*="Team__ProjectSetList"] .List__Items > li:hover:not([class*="--active"]),
-html[data-mt-theme="dark"] #root [class*="Team__ProjectSetList"] .List__Items > li:hover:not([class*="--active"]) *,
-html[data-mt-theme="dark"] #root [class*="Team__ProjectSetList"] .List__Items > a:hover:not([class*="--active"]),
-html[data-mt-theme="dark"] #root [class*="Team__ProjectSetList"] .List__Items > a:hover:not([class*="--active"]) *,
-html[data-mt-theme="dark"] #root [class*="Team__ProjectSetList"] .List__Items > span:hover:not([class*="--active"]),
-html[data-mt-theme="dark"] #root [class*="Team__ProjectSetList"] .List__Items > span:hover:not([class*="--active"]) *,
-html[data-mt-theme="dark"] #app  [class*="Team__ProjectSetList"] .List__Items > div:hover:not([class*="--active"]),
-html[data-mt-theme="dark"] #app  [class*="Team__ProjectSetList"] .List__Items > div:hover:not([class*="--active"]) *,
-html[data-mt-theme="dark"] #app  [class*="Team__ProjectSetList"] .List__Items > li:hover:not([class*="--active"]),
-html[data-mt-theme="dark"] #app  [class*="Team__ProjectSetList"] .List__Items > li:hover:not([class*="--active"]) *,
-html[data-mt-theme="dark"] #app  [class*="Team__ProjectSetList"] .List__Items > a:hover:not([class*="--active"]),
-html[data-mt-theme="dark"] #app  [class*="Team__ProjectSetList"] .List__Items > a:hover:not([class*="--active"]) *,
-html[data-mt-theme="dark"] #app  [class*="Team__ProjectSetList"] .List__Items > span:hover:not([class*="--active"]),
-html[data-mt-theme="dark"] #app  [class*="Team__ProjectSetList"] .List__Items > span:hover:not([class*="--active"]) * {
-  color: rgba(0, 0, 0, 0.85) !important;
-}
-
-/* ---- 11-c. 通配兜底：任何 css-* 生成类包裹的 List__Items ---- */
-html[data-mt-theme="dark"] #root [class*="css-"] .List__Items > div:hover:not([class*="--active"]),
-html[data-mt-theme="dark"] #root [class*="css-"] .List__Items > div:hover:not([class*="--active"]) *,
-html[data-mt-theme="dark"] #root [class*="css-"] .List__Items > li:hover:not([class*="--active"]),
-html[data-mt-theme="dark"] #root [class*="css-"] .List__Items > li:hover:not([class*="--active"]) *,
-html[data-mt-theme="dark"] #root [class*="css-"] .List__Items > a:hover:not([class*="--active"]),
-html[data-mt-theme="dark"] #root [class*="css-"] .List__Items > a:hover:not([class*="--active"]) *,
-html[data-mt-theme="dark"] #app  [class*="css-"] .List__Items > div:hover:not([class*="--active"]),
-html[data-mt-theme="dark"] #app  [class*="css-"] .List__Items > div:hover:not([class*="--active"]) *,
-html[data-mt-theme="dark"] #app  [class*="css-"] .List__Items > li:hover:not([class*="--active"]),
-html[data-mt-theme="dark"] #app  [class*="css-"] .List__Items > li:hover:not([class*="--active"]) *,
-html[data-mt-theme="dark"] #app  [class*="css-"] .List__Items > a:hover:not([class*="--active"]),
-html[data-mt-theme="dark"] #app  [class*="css-"] .List__Items > a:hover:not([class*="--active"]) * {
-  color: rgba(0, 0, 0, 0.85) !important;
-}
-
-/* ============================================================
    12. 深色模式 - 源图浏览区图片降暗 (issue #8)
    ============================================================ */
 /* 翻译页(给图片添加标点并附上翻译)左侧「源图浏览区」的源图本身偏亮,
@@ -883,6 +803,218 @@ html[data-mt-theme="dark"] [class*="ImageSource"] [class*="Item"] img {
   filter: brightness(0.85) !important;
 }
 
+/* ============================================================
+   13. 登录后页面的残留浅色元素与悬停高亮
+   ============================================================ */
 
+/* 13-a. 侧边栏与列表项 */
+html[data-mt-theme="dark"] .Dashboard__MenuOption .ListItem__Logo {
+  background-color: var(--mt-dark-bg-hover) !important;
+  border-color: var(--mt-dark-border) !important;
+}
+html[data-mt-theme="dark"] .ListItem__TopLeft,
+html[data-mt-theme="dark"] .ListItem__RightButton {
+  background-color: transparent !important;
+}
+html[data-mt-theme="dark"] .ListItem__RightButton .fa-cog,
+html[data-mt-theme="dark"] .ListItem__RightButton .fa-layer-group {
+  color: var(--mt-dark-text-sub) !important;
+}
+html[data-mt-theme="dark"] .Dashboard__MenuUserWrapper,
+html[data-mt-theme="dark"] .MyProject__List,
+html[data-mt-theme="dark"] .Team__List,
+html[data-mt-theme="dark"] .NavTabs,
+html[data-mt-theme="dark"] .ProjectList__Statuses {
+  border-color: var(--mt-dark-border) !important;
+}
+html[data-mt-theme="dark"] .NavTabs,
+html[data-mt-theme="dark"] .ant-form,
+html[data-mt-theme="dark"] .ant-form-item,
+html[data-mt-theme="dark"] .Dashboard__MenuOption .ListItem__LogoIcon {
+  color: var(--mt-dark-text-main) !important;
+}
+html[data-mt-theme="dark"] .NavTab:not(.NavTab--Active) .NavTab__Text {
+  color: var(--mt-dark-text-main) !important;
+}
+html[data-mt-theme="dark"] .NavTab:hover .NavTab__Text {
+  color: var(--mt-dark-link) !important;
+}
+html[data-mt-theme="dark"] .ListItem:not(.ListItem--active):hover,
+html[data-mt-theme="dark"] .Dashboard__MenuUserWrapper:hover {
+  background-color: var(--mt-dark-bg-hover) !important;
+  box-shadow: inset 3px 0 0 var(--mt-dark-hover-line) !important;
+}
+html[data-mt-theme="dark"] .ListItem--active .ListItem__Name,
+html[data-mt-theme="dark"] #root .ProjectList__Status.ProjectList__Status--active {
+  color: var(--mt-dark-link) !important;
+}
+html[data-mt-theme="dark"] #root .ListItem.ListItem--active:hover {
+  background-color: rgba(0, 122, 255, 0.34) !important;
+}
+html[data-mt-theme="dark"] .ListItem__RightButton:hover,
+html[data-mt-theme="dark"] .right-button:hover,
+html[data-mt-theme="dark"] .ProjectList__Status:not(.ProjectList__Status--active):hover,
+html[data-mt-theme="dark"] .ProjectItem__BottomButtonSetting:hover {
+  background-color: rgba(100, 181, 255, 0.24) !important;
+}
+html[data-mt-theme="dark"] .ListItem__RightButton:hover .fa-cog,
+html[data-mt-theme="dark"] .ListItem__RightButton:hover .fa-layer-group {
+  color: #fff !important;
+}
 
+/* 13-b. 项目卡片与图片卡片：只高亮卡片本身，不高亮外层容器 */
+html[data-mt-theme="dark"] #root .List__Items.List__Items > .List__ItemWrapper.List__ItemWrapper.List__ItemWrapper:hover {
+  background-color: transparent !important;
+}
+html[data-mt-theme="dark"] .ProjectItem:hover,
+html[data-mt-theme="dark"] .FileItem:hover {
+  background-color: var(--mt-dark-bg-hover) !important;
+  border-color: var(--mt-dark-hover-line) !important;
+}
 
+/* 13-c. 翻译进度 */
+html[data-mt-theme="dark"] .TranslationProgress__LineBase {
+  background-color: #3f3f46 !important;
+}
+html[data-mt-theme="dark"] .TranslationProgress--noSource .TranslationProgress__LineBase {
+  background-image: repeating-linear-gradient(45deg, #34343a, #34343a 10px, #46464e 10px, #46464e 20px) !important;
+}
+html[data-mt-theme="dark"] .TranslationProgress__ProgressTranslatedSourceCount {
+  background-color: #c99a3c !important;
+}
+html[data-mt-theme="dark"] .TranslationProgress__ProgressCheckedSourceCount {
+  background-color: #d06a7a !important;
+}
+html[data-mt-theme="dark"] .TranslationProgress__TextItemIcon {
+  color: var(--mt-dark-text-sub) !important;
+}
+html[data-mt-theme="dark"] .TranslationProgress__TextItemTranslated.TranslationProgress__TextItem--unfinished,
+html[data-mt-theme="dark"] .TranslationProgress__TextItemTranslated.TranslationProgress__TextItem--unfinished svg {
+  color: #ffd26e !important;
+}
+html[data-mt-theme="dark"] .TranslationProgress__TextItemChecked.TranslationProgress__TextItem--unfinished,
+html[data-mt-theme="dark"] .TranslationProgress__TextItemChecked.TranslationProgress__TextItem--unfinished svg {
+  color: #ffb3bc !important;
+}
+html[data-mt-theme="dark"] .TranslationProgress__TextItemTranslated.TranslationProgress__TextItem--unfinished {
+  background-color: rgba(255, 210, 110, 0.2) !important;
+}
+html[data-mt-theme="dark"] .TranslationProgress__TextItemChecked.TranslationProgress__TextItem--unfinished {
+  background-color: rgba(255, 179, 188, 0.2) !important;
+}
+
+/* 13-d. 表单控件 */
+html[data-mt-theme="dark"] .ant-input-search,
+html[data-mt-theme="dark"] .ant-input-group-wrapper {
+  background-color: transparent !important;
+}
+html[data-mt-theme="dark"] .ant-input-affix-wrapper input.ant-input.ant-input.ant-input {
+  border: none !important;
+}
+html[data-mt-theme="dark"] .ant-form-item-label > label {
+  color: var(--mt-dark-text-main) !important;
+}
+html[data-mt-theme="dark"] .ant-checkbox:not(.ant-checkbox-checked) .ant-checkbox-inner {
+  background-color: var(--mt-dark-bg-input) !important;
+  border-color: rgba(255, 255, 255, 0.45) !important;
+}
+html[data-mt-theme="dark"] .ant-checkbox-wrapper:hover .ant-checkbox-inner,
+html[data-mt-theme="dark"] .FileItem__SelectWrapper:hover .ant-checkbox-inner {
+  border-color: var(--mt-dark-link) !important;
+}
+html[data-mt-theme="dark"] .ant-radio-button-wrapper {
+  background-color: var(--mt-dark-bg-input) !important;
+  border-color: var(--mt-dark-border) !important;
+  color: var(--mt-dark-text-main) !important;
+}
+html[data-mt-theme="dark"] .ant-radio-button-wrapper::before {
+  background-color: var(--mt-dark-border) !important;
+}
+html[data-mt-theme="dark"] .ant-radio-button-wrapper-checked {
+  background-color: rgba(0, 122, 255, 0.35) !important;
+}
+html[data-mt-theme="dark"] .ant-radio-button-wrapper:not(.ant-radio-button-wrapper-checked):not(.ant-radio-button-wrapper-disabled):hover {
+  background-color: var(--mt-dark-bg-hover) !important;
+}
+html[data-mt-theme="dark"] .ant-radio-button-wrapper-disabled,
+html[data-mt-theme="dark"] .ant-select-disabled .ant-select-selection-item {
+  color: var(--mt-dark-text-sub) !important;
+}
+html[data-mt-theme="dark"] .ant-select-selector {
+  background-color: var(--mt-dark-bg-input) !important;
+  border-color: var(--mt-dark-border) !important;
+  color: var(--mt-dark-text-main) !important;
+}
+html[data-mt-theme="dark"] .ant-select:not(.ant-select-disabled):hover .ant-select-selector {
+  border-color: var(--mt-dark-hover-line) !important;
+}
+html[data-mt-theme="dark"] .ant-spin-container::after {
+  background-color: var(--mt-dark-bg-base) !important;
+}
+
+/* 13-e. 按钮与链接 */
+html[data-mt-theme="dark"] .ant-btn:not(.ant-btn-primary):not(.ant-btn-dangerous):not([disabled]):hover {
+  border-color: var(--mt-dark-hover-line) !important;
+}
+html[data-mt-theme="dark"] .ant-btn-primary:not([disabled]):hover {
+  background-color: #3395ff !important;
+}
+html[data-mt-theme="dark"] #root a:not([class]) {
+  color: var(--mt-dark-link) !important;
+}
+html[data-mt-theme="dark"] #root a:not([class]):hover {
+  color: #a6d4ff !important;
+}
+
+/* 13-f. 翻译页 */
+html[data-mt-theme="dark"] div:has(> .ImageViewerZoomPanel__Buttons) {
+  background-color: rgba(28, 28, 30, 0.95) !important;
+}
+html[data-mt-theme="dark"] .ant-slider-rail {
+  background-color: #55555e !important;
+}
+html[data-mt-theme="dark"] .ImageViewer__Button:hover,
+html[data-mt-theme="dark"] .ImageViewerZoomPanel__Button:hover,
+html[data-mt-theme="dark"] .ImageViewerSettingPanel__Button:hover,
+html[data-mt-theme="dark"] .ImageViewerPagingPanel__Button:not([class*="--disabled"]):hover,
+html[data-mt-theme="dark"] .ImageSelect__Button:hover,
+html[data-mt-theme="dark"] .ImageSelect__MenuItem:hover,
+html[data-mt-theme="dark"] .ImageSelect__MenuLoadMoreButton:hover,
+html[data-mt-theme="dark"] .ImageSourceViewerModeControl__Button:not(.ImageSourceViewerModeControl__Button--active):hover {
+  background-color: #50505c !important;
+}
+html[data-mt-theme="dark"] #root .ImageSourceViewerModeControl__Button--active {
+  background-color: rgba(0, 122, 255, 0.35) !important;
+}
+/* 行内子元素透明，整行高亮才不会被遮住 */
+html[data-mt-theme="dark"] .ImageSourceViewerTranslator__Translation [class*="ImageSourceViewer"],
+html[data-mt-theme="dark"] .ImageSourceViewerProofreaderSource__Translation [class*="ImageSourceViewer"] {
+  background-color: transparent !important;
+}
+html[data-mt-theme="dark"] .ImageSourceViewerTranslator__Translation:hover,
+html[data-mt-theme="dark"] .ImageSourceViewerProofreaderSource__Translation:hover {
+  background-color: var(--mt-dark-bg-hover) !important;
+  box-shadow: inset 3px 0 0 var(--mt-dark-hover-line) !important;
+}
+html[data-mt-theme="dark"] .ImageSourceViewerTranslator__TranslationContentOthersBest,
+html[data-mt-theme="dark"] .ImageSourceViewerTranslator__TranslationContentMine--hasProofread {
+  color: var(--mt-dark-text-main) !important;
+}
+html[data-mt-theme="dark"] .ImageSourceViewerTranslator__TranslationContentOthersBestPrefixIcon {
+  color: var(--mt-dark-text-sub) !important;
+}
+/* 全能模式 */
+html[data-mt-theme="dark"] .Source__Info,
+html[data-mt-theme="dark"] .Source__ContentBottom,
+html[data-mt-theme="dark"] .Source__ContentBottomIconWrapper,
+html[data-mt-theme="dark"] .TranslationList__MyTranslation,
+html[data-mt-theme="dark"] .TranslationList__OtherTranslation {
+  border-color: var(--mt-dark-border) !important;
+}
+html[data-mt-theme="dark"] .TranslationUser__TypeIcon,
+html[data-mt-theme="dark"] .Source__ContentBottomIcon {
+  color: var(--mt-dark-text-sub) !important;
+}
+html[data-mt-theme="dark"] .Source__StatusLine--needCheckTranslation {
+  background-color: #c99a3c !important;
+}
