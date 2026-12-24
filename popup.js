@@ -345,6 +345,28 @@ function loadStats() {
   }
 }
 
+function escapeHtml(value) {
+  return String(value ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+function getSafeAvatarSrc(avatar) {
+  if (typeof avatar !== "string") return "";
+  const src = avatar.trim();
+  if (/^data:image\/[a-z0-9.+-]+[;,]/i.test(src)) return src;
+  try {
+    const { protocol, hostname } = new URL(src);
+    const trusted = ["moetran.com", "m-t.pics"].some(h => hostname === h || hostname.endsWith("." + h));
+    return protocol === "https:" && trusted ? src : "";
+  } catch (e) {
+    return "";
+  }
+}
+
 function renderErrorState(errorMessage = "未检测到登录状态") {
   const userNameElem = document.getElementById("user-name-text");
   const userAvatarElem = document.getElementById("user-avatar-text");
@@ -371,7 +393,7 @@ function renderErrorState(errorMessage = "未检测到登录状态") {
 
   container.innerHTML = `
     <div style="text-align:center; padding: 20px 14px; background: var(--sf-card-bg); border-radius: 14px; border: 1px solid var(--sf-border); box-shadow: var(--sf-shadow);">
-      <div style="font-size: 13px; font-weight: 600; color: var(--sf-text-primary); margin-bottom: 4px;">${errorMessage}</div>
+      <div style="font-size: 13px; font-weight: 600; color: var(--sf-text-primary); margin-bottom: 4px;">${escapeHtml(errorMessage)}</div>
       <div style="font-size: 11px; color: var(--sf-text-secondary); margin-bottom: 12px; line-height: 1.5;">
         请先在浏览器中打开并登录 <b style="color:var(--sf-blue);">moetran.com</b> 网页。
       </div>
@@ -400,12 +422,12 @@ function renderStats(stats, userProfile) {
   if (userProfile && userProfile.name) {
     const roleText = userProfile.teamRole || stats.plantationRole || "成员";
     userNameElem.innerHTML = `
-      <span>${userProfile.name}</span>
-      <span class="user-role-badge">${roleText}</span>
+      <span>${escapeHtml(userProfile.name)}</span>
+      <span class="user-role-badge">${escapeHtml(roleText)}</span>
     `;
-    const avatarSrc = userProfile.avatar && typeof userProfile.avatar === "string" ? userProfile.avatar.trim() : "";
+    const avatarSrc = getSafeAvatarSrc(userProfile.avatar);
     if (avatarSrc) {
-      userAvatarElem.innerHTML = `<img src="${avatarSrc}" alt="Avatar" referrerpolicy="no-referrer" style="width:100%;height:100%;object-fit:cover;border-radius:50%;" />`;
+      userAvatarElem.innerHTML = `<img src="${escapeHtml(avatarSrc)}" alt="Avatar" referrerpolicy="no-referrer" style="width:100%;height:100%;object-fit:cover;border-radius:50%;" />`;
       const imgElem = userAvatarElem.querySelector('img');
       if (imgElem) {
         imgElem.addEventListener("error", function() {
@@ -445,9 +467,9 @@ function renderStats(stats, userProfile) {
   }
 
   container.innerHTML = stats.projectList.map(proj => {
-    const displayTitle = proj.fullTitle || `${proj.teamName || '个人项目'} - ${proj.name}`;
+    const displayTitle = escapeHtml(proj.fullTitle || `${proj.teamName || '个人项目'} - ${proj.name}`);
     return `
-    <div class="project-item clickable-project-card" data-project-id="${proj.id}" title="点击在网页中打开该项目：${displayTitle}">
+    <div class="project-item clickable-project-card" data-project-id="${escapeHtml(proj.id)}" title="点击在网页中打开该项目：${displayTitle}">
       <div class="project-header">
         <span class="project-name" title="${displayTitle}">${displayTitle}</span>
         ${proj.isPlantation ? '<span class="p-tag p-tag-plantation">🌱 种植园</span>' : ''}
@@ -455,21 +477,21 @@ function renderStats(stats, userProfile) {
 
       <div class="progress-group">
         <div class="progress-label">
-          <span>翻译进度 (${proj.translatedCount}/${proj.sourceCount})</span>
-          <span>${proj.translationProgress}%</span>
+          <span>翻译进度 (${escapeHtml(proj.translatedCount)}/${escapeHtml(proj.sourceCount)})</span>
+          <span>${escapeHtml(proj.translationProgress)}%</span>
         </div>
         <div class="progress-bg">
-          <div class="progress-fill" style="width: ${proj.translationProgress}%;"></div>
+          <div class="progress-fill" style="width: ${escapeHtml(proj.translationProgress)}%;"></div>
         </div>
       </div>
 
       <div class="progress-group">
         <div class="progress-label">
-          <span>校对进度 (${proj.checkedCount}/${proj.sourceCount})</span>
-          <span>${proj.proofreadProgress}%</span>
+          <span>校对进度 (${escapeHtml(proj.checkedCount)}/${escapeHtml(proj.sourceCount)})</span>
+          <span>${escapeHtml(proj.proofreadProgress)}%</span>
         </div>
         <div class="progress-bg">
-          <div class="progress-fill progress-fill-proofread" style="width: ${proj.proofreadProgress}%;"></div>
+          <div class="progress-fill progress-fill-proofread" style="width: ${escapeHtml(proj.proofreadProgress)}%;"></div>
         </div>
       </div>
     </div>
@@ -509,17 +531,17 @@ function runDiagnosticSuite() {
   if (typeof chrome !== "undefined" && chrome.runtime && chrome.runtime.id) {
     chrome.runtime.sendMessage({ type: "GET_CACHED_STATS" }, (res) => {
       if (chrome.runtime.lastError) {
-        output.innerHTML += `<span style="color:var(--sf-red)">错误: ${chrome.runtime.lastError.message}</span><br>`;
+        output.innerHTML += `<span style="color:var(--sf-red)">错误: ${escapeHtml(chrome.runtime.lastError.message)}</span><br>`;
         return;
       }
       if (res && res.stats) {
-        output.innerHTML += `<span style="color:var(--sf-green)">缓存状态: 正常 (${res.stats.totalProjects}个项目)</span><br>`;
+        output.innerHTML += `<span style="color:var(--sf-green)">缓存状态: 正常 (${escapeHtml(res.stats.totalProjects)}个项目)</span><br>`;
       } else {
         output.innerHTML += `<span style="color:var(--sf-orange)">缓存状态: 无数据</span><br>`;
       }
       
       if (res && res.userProfile) {
-        output.innerHTML += `<span style="color:var(--sf-green)">用户状态: 已获取 (${res.userProfile.name})</span><br>`;
+        output.innerHTML += `<span style="color:var(--sf-green)">用户状态: 已获取 (${escapeHtml(res.userProfile.name)})</span><br>`;
       } else {
         output.innerHTML += `<span style="color:var(--sf-orange)">用户状态: 未获取</span><br>`;
       }
