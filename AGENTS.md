@@ -44,17 +44,17 @@ Moeflow-extend/
 
 ## 2. 🔐 认证与 Token 提取管道 (`utils/moetranApi.js`)
 
-由于 Moetran 平台将认证 Token 保存在前端 `localStorage` 中而非 Domain Cookie 中，插件采用了三重保障的 Token 抓取管道：
+Moetran 网站把认证 Token 保存在名为 `token` 的 Cookie 中（非 httpOnly、未标记 `Secure`）。插件以这个 Cookie 为**唯一来源**，不保存 Token 副本：
 
-1. **`chrome.storage.local` 本地缓存**：`userToken` 优先读取。
-2. **动态 Tab 脚本提取**：通过 `chrome.tabs.query` 查找已被用户打开的 `moetran.com` 页面，使用 `chrome.scripting.executeScript` 深度扫描 `localStorage` 中的 JWT Token 正则（匹配 `eyJ...`）。
-3. **Cookie 扫描兜底**：通过 `chrome.cookies.getAll` 扫描可能的认证 Header。
+1. **读取**：`getAuthToken()` 在每次请求时通过 `chrome.cookies.get` 读取，因此登录后无需刷新页面。
+2. **401 处理**：接口返回 401 时重新读取一次 Cookie；Token 已更新则重试一次，否则抛出 `AuthError`，提示用户重新登录并清除账号数据。
+3. **登录状态变化**：`background.js` 监听 `chrome.cookies.onChanged`。退出登录时清除 `userProfile` / `workStats` / `lastSyncTime`，登录或切换账号时清除后重新拉取。
 
 ### 头像防盗链处理机制
 - **`declarativeNetRequest` 静态规则 (`rules.json`)**：修饰所有发往 `*m-t.pics*` 及 `*moetran.com/avatars*` 的图片/XHR 请求 Header，设置 `Referer: https://moetran.com/` 与 `Origin: https://moetran.com`，彻底消除跨域 403 阻断。
 - **Base64 Canvas 转换兜底**：`content.js` 在页面上下文拉取头像并转为 Base64 `data:image/...` 存入 `userProfile`。
 
-> ⚠️ **开发注意**：后台 Service Worker 无权直接访问页面的 `localStorage`，必须通过 Content Script 或 `executeScript` 进行交互。
+> ⚠️ **开发注意**：该 Cookie 未标记 `Secure`，Chrome 按 `http://moetran.com` 判断其权限。`host_permissions` 中的 `http://moetran.com/*` 不能删除，否则收不到 `chrome.cookies.onChanged` 事件，`chrome.cookies.getAll` 也会返回空。
 
 ---
 
@@ -160,6 +160,7 @@ Moeflow-extend/
 3. **Playwright E2E 自动化测试** (验证主题预加载、胶囊浮窗与二级选单)：
    ```bash
    npx playwright test tests/theme.spec.mjs
+   npx playwright test tests/login-state.spec.mjs   # 登录、退出、切换账号、Token 失效
    ```
 
 4. **Manifest V3 检查**：

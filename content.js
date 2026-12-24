@@ -5,41 +5,10 @@
 
 console.log("[种植园尨译助手] Content script loaded on Moetran Dashboard.");
 
-function syncAuthToken() {
-  let token = null;
-  const jwtRegex = /eyJ[a-zA-Z0-9_-]+\.[a-zA-Z0-9_-]+\.[a-zA-Z0-9_-]+/;
-
-  const scanStorage = (storage) => {
-    try {
-      if (!storage) return null;
-      for (let i = 0; i < storage.length; i++) {
-        const k = storage.key(i);
-        const val = storage.getItem(k);
-        if (val && typeof val === "string" && val.includes("eyJ")) {
-          const match = val.match(jwtRegex);
-          if (match) return match[0];
-        }
-      }
-    } catch (e) { }
-    return null;
-  };
-
-  token = scanStorage(localStorage) || scanStorage(sessionStorage);
-
-  if (!token) {
-    const cookies = document.cookie.split(";");
-    for (const c of cookies) {
-      if (c.includes("eyJ")) {
-        const match = c.match(jwtRegex);
-        if (match) {
-          token = match[0];
-          break;
-        }
-      }
-    }
-  }
-
-  // 2. User profile extraction from localStorage or DOM
+// The background script reads the auth token from the site cookie by itself;
+// the page only reports that it was loaded, plus the profile it displays.
+function syncAccount() {
+  // User profile extraction from localStorage or DOM
   let userProfile = null;
   try {
     const rawUser = localStorage.getItem("user") || localStorage.getItem("userInfo") || localStorage.getItem("user_info");
@@ -69,13 +38,12 @@ function syncAuthToken() {
 
   // Convert avatar URL to Base64 in page context for 100% anti-hotlinking protection
   const sendProfileMessage = () => {
-    if (token || (userProfile && (userProfile.name || userProfile.avatar))) {
-      safeSendMessage({ type: "STORE_TOKEN", token, userProfile }, (res) => {
-        if (res && res.success) {
-          console.log("[种植园尨译助手] Auth token & user profile synced from page.");
-        }
-      });
-    }
+    const hasProfile = userProfile && (userProfile.name || userProfile.avatar);
+    safeSendMessage({ type: "PAGE_LOADED", userProfile: hasProfile ? userProfile : null }, (res) => {
+      if (res && res.success) {
+        console.log("[种植园尨译助手] Account data synced.");
+      }
+    });
   };
 
   if (userProfile && userProfile.avatar && !userProfile.avatar.startsWith("data:image/")) {
@@ -1087,6 +1055,8 @@ function loadAndRenderStats() {
   safeSendMessage({ type: "FETCH_SINGLE_PROJECT", projectId: currentProjectId }, (res) => {
     if (res && res.success && res.projectStats) {
       renderSingleProjectStatsInModal(res.projectStats, res.userProfile);
+    } else if (res && res.needLogin) {
+      renderNoActiveProjectState(res.error);
     } else {
       // Fallback: search cached user projects
       safeSendMessage({ type: "GET_CACHED_STATS" }, (cacheRes) => {
@@ -2380,7 +2350,7 @@ function escapeHtml(str) {
 }
 
 // Execute on load
-syncAuthToken();
+syncAccount();
 initFloatingWidget();
 loadJsymShortcuts();
 document.addEventListener("keydown", handleJsymGlobalKeydown, true);

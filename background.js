@@ -3,7 +3,7 @@
  * Handles background statistics sync, message handling, and token management.
  */
 
-import { getUserInfo, getUserProjects, getUserProjectsFirstPage, getTeamProjects, calculateWorkStats, getPlantationTeamMemberRole, normalizeTeamRole, getSingleProjectDetail, isPlantationProject, getProjectMembers, TEAM_PLANTATION_ID, buildFeishuRowsFromProjects, extractMangaName } from "./utils/moetranApi.js";
+import { AuthError, AUTH_COOKIE_NAME, getAuthToken, getUserInfo, getUserProjects, getUserProjectsFirstPage, getTeamProjects, calculateWorkStats, getPlantationTeamMemberRole, normalizeTeamRole, getSingleProjectDetail, isPlantationProject, getProjectMembers, TEAM_PLANTATION_ID, buildFeishuRowsFromProjects, extractMangaName } from "./utils/moetranApi.js";
 import { saveFeishuConfig, getFeishuConfig, getOrCreateFeishuSyncContext, batchUpsertMangasToFeishu } from "./utils/feishuSync.js";
 
 async function injectContentScriptToAllTabs() {
@@ -28,16 +28,63 @@ chrome.runtime.onInstalled.addListener(() => {
   console.log("[种植园尨译助手] Background service worker initialized.");
   chrome.alarms.create("refreshStatsAlarm", { periodInMinutes: 30 });
   injectContentScriptToAllTabs();
+  chrome.storage.local.remove("userToken"); // 旧版本缓存的 Token 副本
+  clearAccountDataIfSignedOut();
 });
 
 chrome.runtime.onStartup.addListener(() => {
   injectContentScriptToAllTabs();
+  clearAccountDataIfSignedOut();
 });
+
+/**
+ * Forget everything that belongs to the signed-in Moetran account
+ */
+async function clearAccountData() {
+  _teamProjCache = null;
+  _teamProjCacheAt = 0;
+  await chrome.storage.local.remove(["userProfile", "workStats", "lastSyncTime"]);
+  await chrome.action.setBadgeText({ text: "" });
+}
+
+// 会话 Cookie 会随浏览器关闭而消失，此时收不到变化事件
+async function clearAccountDataIfSignedOut() {
+  if (!(await getAuthToken())) await clearAccountData();
+}
+
+// Follow sign-in, sign-out and account switches on moetran.com
+chrome.cookies.onChanged.addListener(async ({ cookie, removed, cause }) => {
+  if (cookie.name !== AUTH_COOKIE_NAME || cookie.domain.replace(/^\./, "") !== "moetran.com") return;
+  if (removed && cause === "overwrite") return; // followed by an event for the new value
+  await clearAccountData();
+  if (!removed) await refreshUserStats();
+});
+
+let refreshRun = null; // { token, promise }
+
+/**
+ * Refresh stats & user info. Concurrent calls for the same token share one run.
+ */
+async function refreshUserStats() {
+  const token = await getAuthToken();
+  if (refreshRun && refreshRun.token === token) return refreshRun.promise;
+
+  const run = { token, promise: runStatsRefresh(token) };
+  refreshRun = run;
+  try {
+    return await run.promise;
+  } finally {
+    if (refreshRun === run) refreshRun = null;
+  }
+}
 
 /**
  * Perform stats & user info refresh from Moetran API (Recent items)
  */
-async function refreshUserStats() {
+async function runStatsRefresh(token) {
+  // The account changed while loading: drop these results and load the current account instead
+  const isOutdated = async () => (await getAuthToken()) !== token;
+
   try {
     // 1. Fetch user info for username, avatar and official team role
     const userInfo = await getUserInfo();
@@ -56,7 +103,6 @@ async function refreshUserStats() {
         avatar: userInfo.avatar || "",
         teamRole: officialTeamRole ? normalizeTeamRole(officialTeamRole) : (userInfo.teamRole ? normalizeTeamRole(userInfo.teamRole) : "")
       };
-      await chrome.storage.local.set({ userProfile: profile });
     } else {
       const stored = await chrome.storage.local.get("userProfile");
       profile = stored.userProfile || null;
@@ -65,6 +111,8 @@ async function refreshUserStats() {
     // 2. Fetch user participated project list (with pagination to fetch all items) and calculate statistics
     const projects = await getUserProjects(1, 100);
     const stats = calculateWorkStats(Array.isArray(projects) ? projects : []);
+
+    if (await isOutdated()) return await refreshUserStats();
 
     if (profile) {
       if (!profile.teamRole) {
@@ -84,6 +132,11 @@ async function refreshUserStats() {
 
     return { success: true, stats, userProfile: profile };
   } catch (error) {
+    if (await isOutdated()) return await refreshUserStats();
+    if (error instanceof AuthError) {
+      await clearAccountData();
+      return { success: false, needLogin: true, error: error.message, stats: null, userProfile: null };
+    }
     console.error("[Background] Failed to refresh stats:", error);
     const stored = await chrome.storage.local.get(["workStats", "userProfile"]);
     return { success: false, error: error.message, stats: stored.workStats || null, userProfile: stored.userProfile || null };
@@ -166,16 +219,11 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   (async () => {
     try {
       switch (message.type) {
-        case "STORE_TOKEN": {
-          const storageObj = {};
-          if (message.token) storageObj.userToken = message.token;
-          if (message.userProfile) storageObj.userProfile = message.userProfile;
-          if (Object.keys(storageObj).length > 0) {
-            await chrome.storage.local.set(storageObj);
-            console.log("[Background] User token/profile stored successfully.");
+        case "PAGE_LOADED": {
+          if (message.userProfile && await getAuthToken()) {
+            await chrome.storage.local.set({ userProfile: message.userProfile });
           }
-          const result = await refreshUserStats();
-          sendResponse(result);
+          sendResponse(await refreshUserStats());
           break;
         }
 
@@ -425,7 +473,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     } catch (err) {
       console.error("[Background] Error handling message:", err);
       try {
-        sendResponse({ success: false, error: err.message });
+        sendResponse({ success: false, needLogin: err instanceof AuthError, error: err.message });
       } catch (e) {
         // sender might have already closed
       }
