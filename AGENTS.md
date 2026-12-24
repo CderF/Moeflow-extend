@@ -290,7 +290,7 @@ npx playwright test tests/theme.spec.mjs
 ```
 [必须通过]
 ✅ node tests/feishu-rows-check.mjs           # 14 项单元测试全绿
-✅ node tests/feishu-sync-check.mjs           # 13 项写入流程测试全绿
+✅ node tests/feishu-sync-check.mjs           # 18 项写入流程测试全绿
 ✅ node -c utils/feishuSync.js                 # 语法无误
 
 [若本地有 moeflow-sync-dev，额外执行]

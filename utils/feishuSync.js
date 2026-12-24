@@ -12,6 +12,10 @@ let _syncCtxCache = null;
 let _syncCtxCacheAt = 0;
 const SYNC_CTX_TTL = 60_000; // 60 seconds
 
+// Columns the manga name is written to, in the order they are preferred when reading it back
+const MANGA_NAME_ALIASES = ["漫画名", "漫画名称", "漫画", "项目名称", "项目名"];
+const mangaNameAliasIndex = (name) => MANGA_NAME_ALIASES.indexOf(name.replace(/\s+/g, ""));
+
 /**
  * Read Feishu credentials & target table settings from chrome.storage.local
  */
@@ -195,7 +199,7 @@ export async function ensureRequiredFieldsExist(token, appToken, tableId) {
   }
 
   // Rows written without a manga name can never be matched again
-  if (!existingNameSet.has("漫画名")) {
+  if (!existingFields.some(f => mangaNameAliasIndex(f.field_name) >= 0)) {
     throw new Error("飞书表格缺少「漫画名」列且自动创建失败，已中止同步，请检查应用的编辑权限");
   }
 
@@ -228,19 +232,22 @@ export async function listAllRecords(token, appToken, tableId, maxPages = 100) {
 
 /**
  * Extract the manga-name cell value from a record's fields.
- * Prefers exact 漫画名/名称 columns, then any column containing 漫画, then 项目
+ * Prefers exact 漫画名/名称 columns, then the other columns the name is written to,
+ * then any column containing 漫画, then 项目
  */
 function extractRecordMangaName(fields) {
   const entries = Object.entries(fields || {});
   const scoreOf = (key) => {
-    if (key === "漫画名" || key === "名称") return 0;
-    if (key.includes("漫画")) return 1;
-    if (key.includes("项目")) return 2;
-    return 3;
+    if (key === "名称") return 0;
+    const aliasIndex = mangaNameAliasIndex(key);
+    if (aliasIndex >= 0) return aliasIndex;
+    if (key.includes("漫画")) return 10;
+    if (key.includes("项目")) return 11;
+    return Infinity;
   };
 
   const candidates = entries
-    .filter(([key]) => scoreOf(key) < 3)
+    .filter(([key]) => scoreOf(key) < Infinity)
     .sort((a, b) => scoreOf(a[0]) - scoreOf(b[0]));
 
   for (const [, val] of candidates) {
@@ -386,7 +393,7 @@ export function buildSmartFieldsPayload(rowData, actualFields = null) {
   const matchedPayload = {};
 
   const canonicalMap = [
-    { key: "mangaName", aliases: ["漫画名", "漫画名称", "漫画", "项目名称", "项目名"], typeDefault: 1 },
+    { key: "mangaName", aliases: MANGA_NAME_ALIASES, typeDefault: 1 },
     { key: "latestChapter", aliases: ["最新话数", "最新话", "上传最新话数"], typeDefault: 2 },
     { key: "currentChapter", aliases: ["当前进行话数", "进行中话数", "当前话数", "进行话数"], typeDefault: 2 },
     { key: "status", aliases: ["状态", "进度状态", "目前状态", "项目状态"], typeDefault: 1 },

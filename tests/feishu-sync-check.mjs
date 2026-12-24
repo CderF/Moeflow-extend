@@ -124,6 +124,26 @@ await check("无法创建漫画名列: 中止且不写入记录", [], async () =
   assert.ok(!writes.includes("batch_create"));
 });
 
+const NO_PERMISSION = { on: "fields", status: 200, body: { code: 1254302, msg: "no permission" } };
+for (const alias of ["漫画名称", "漫画", "项目名称", "项目名"]) {
+  await check(`漫画名使用别名列「${alias}」且无法建列: 正常同步, 不产生重复行`, [{ record_id: "id-甲", fields: { "项目状态": "翻译中", "漫画链接": "x", [alias]: "甲" } }], async () => {
+    table.columns = ["项目状态", "漫画链接", alias, ...COLUMNS.filter((c) => c !== "漫画名")];
+    fault = NO_PERMISSION;
+    for (let i = 0; i < 2; i++) {
+      assert.equal((await sync("甲", "乙")).successCount, 2);
+      await saveFeishuConfig(store.feishuConfig); // drop the snapshot so the names are read back from the table
+    }
+    assert.deepEqual(table.rows.map((r) => r.fields[alias]), ["甲", "乙"]);
+  });
+}
+
+await check("只有不会写入漫画名的「名称」列且无法建列: 中止且不写入记录", [], async () => {
+  table.columns = table.columns.map((c) => (c === "漫画名" ? "名称" : c));
+  fault = NO_PERMISSION;
+  await assert.rejects(sync("甲"), /漫画名/);
+  assert.ok(!writes.includes("batch_create"));
+});
+
 await check("Token 失效: 中止并在下次同步时重新鉴权", [manga("甲")], async () => {
   fault = { on: "list-records", status: 400, body: { code: 99991663, msg: "Invalid access token" } };
   await assert.rejects(sync("甲"), /中止/);
