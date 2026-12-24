@@ -811,6 +811,7 @@ function initFloatingWidget() {
             </svg>
             ${escapeHtml(errMsg.length > 5 ? "同步失败" : errMsg)}
           `;
+          alert("同步到飞书失败: " + errMsg);
         }
         setTimeout(() => {
           syncFeishuBtn.innerHTML = origHTML;

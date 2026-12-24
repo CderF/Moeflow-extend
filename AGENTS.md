@@ -34,7 +34,8 @@ Moeflow-extend/
 │   └── icon-white.png        # 深色模式图标
 ├── tests/
 │   ├── theme.spec.mjs        # Playwright E2E 自动化测试用例
-│   └── feishu-rows-check.mjs # 飞书行构建业务逻辑单元测试 (话数选取、状态判定、批量字段适配)
+│   ├── feishu-rows-check.mjs # 飞书行构建业务逻辑单元测试 (话数选取、状态判定、批量字段适配)
+│   └── feishu-sync-check.mjs # 飞书写入流程测试 (读取失败中止、写入失败重试、不产生重复行)
 ├── AGENTS.md                 # AI Agent 开发指南 (本文档)
 └── README.md                 # GitHub 项目说明文档
 ```
@@ -202,6 +203,9 @@ node -c utils/moetranApi.js utils/feishuSync.js background.js content.js popup.j
 # Step 2: 飞书行构建单元测试（14 项业务规则断言）
 node tests/feishu-rows-check.mjs
 
+# Step 2b: 飞书写入流程测试（内存模拟表格，不访问网络）
+node tests/feishu-sync-check.mjs
+
 # Step 3: Playwright E2E（主题 / 挂件）
 npx playwright test tests/theme.spec.mjs
 ```
@@ -286,6 +290,7 @@ npx playwright test tests/theme.spec.mjs
 ```
 [必须通过]
 ✅ node tests/feishu-rows-check.mjs           # 14 项单元测试全绿
+✅ node tests/feishu-sync-check.mjs           # 18 项写入流程测试全绿
 ✅ node -c utils/feishuSync.js                 # 语法无误
 
 [若本地有 moeflow-sync-dev，额外执行]
