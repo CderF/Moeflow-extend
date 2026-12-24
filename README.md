@@ -1,5 +1,7 @@
 # <img src="img/cotton.png" width="32" height="32" valign="middle" alt="cotton"> 种植园尨译助手 (Zhongzhiyuan Moetran Helper)
 
+**简体中文** | [English](README.en.md) | [日本語](README.ja.md)
+
 [![Manifest V3](https://img.shields.io/badge/Manifest-V3-blue.svg)](https://developer.chrome.com/docs/extensions/mv3/intro/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 [![Platform: Chrome](https://img.shields.io/badge/Platform-Chrome%20%2F%20Edge-orange.svg)](https://www.google.com/chrome/)
@@ -160,7 +162,9 @@ Moeflow-extend/
 │   ├── mwiki.spec.mjs        # 梗百科弹窗 Playwright E2E 自动化测试
 │   └── feishu-rows-check.mjs # 飞书行构建业务逻辑单元测试 (14 项)
 ├── AGENTS.md                 # AI Agent 开发指南与架构规范
-└── README.md                 # 项目说明文档
+├── README.md                 # 项目说明文档 (简体中文)
+├── README.en.md              # 项目说明文档 (英文)
+└── README.ja.md              # 项目说明文档 (日文)
 ```
 
 ---
