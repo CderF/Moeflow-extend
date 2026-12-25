@@ -86,6 +86,30 @@ function syncAccount() {
   }
 }
 
+// After the extension is reloaded or updated, scripts in open pages lose access to chrome.* APIs
+function isExtensionAlive() {
+  return typeof chrome !== "undefined" && !!(chrome.runtime && chrome.runtime.id);
+}
+
+function showReloadNotice() {
+  if (document.getElementById("mt-reload-notice")) return;
+  const notice = document.createElement("div");
+  notice.id = "mt-reload-notice";
+  notice.setAttribute("role", "alert");
+  // Inline styles: the extension's stylesheet may be gone together with the old version
+  notice.style.cssText = "position:fixed; top:20px; left:50%; transform:translateX(-50%); z-index:100000; display:flex; align-items:center; gap:12px; padding:10px 14px; border-radius:12px; background:#1c1c1e; color:#fff; font:13px/1.4 -apple-system, sans-serif; box-shadow:0 8px 24px rgba(0,0,0,0.3);";
+  notice.innerHTML = `
+    <span>种植园尨译助手已重新加载，请刷新页面后继续使用</span>
+    <button type="button" style="border:none; border-radius:8px; padding:5px 12px; background:#0a84ff; color:#fff; font:inherit; cursor:pointer;">刷新页面</button>
+  `;
+  notice.querySelector("button").addEventListener("click", () => location.reload());
+  document.body.appendChild(notice);
+}
+
+function savePosition(key, pos) {
+  if (isExtensionAlive()) chrome.storage.local.set({ [key]: pos });
+}
+
 /**
  * Safely send a message to the background script, handling disconnected extension context.
  */
@@ -109,6 +133,7 @@ function safeSendMessage(message, callback) {
       if (callback) callback(null);
     }
   } else {
+    showReloadNotice();
     if (callback) callback(null);
   }
 }
@@ -317,6 +342,14 @@ function initFloatingWidget() {
   `;
 
   document.body.appendChild(container);
+
+  // Every feature starts with a click in the widget; only closing a window still works without the extension
+  container.addEventListener("click", (e) => {
+    if (isExtensionAlive() || e.target.closest("[id$='-close-btn']")) return;
+    e.preventDefault();
+    e.stopPropagation();
+    showReloadNotice();
+  }, true);
 
   const triggerBtn = document.getElementById("mt-floating-trigger-btn");
   const subMenu = document.getElementById("mt-sub-menu");
@@ -847,7 +880,7 @@ function initDragBehavior(triggerBtn, subMenu, modalBox) {
     if (isDragging) {
       const left = parseFloat(triggerBtn.style.left);
       const top = parseFloat(triggerBtn.style.top);
-      chrome.storage.local.set({ 'mt-widget-pos': { left, top } });
+      savePosition("mt-widget-pos", { left, top });
     }
     triggerBtn.classList.remove('mt-dragging');
     isPointerDown = false;
@@ -1301,7 +1334,7 @@ function initJdictDragBehavior(modalBox, headerElem) {
       const left = parseFloat(modalBox.style.left);
       const top = parseFloat(modalBox.style.top);
       if (!isNaN(left) && !isNaN(top)) {
-        chrome.storage.local.set({ "mt-jdict-pos": { left, top } });
+        savePosition("mt-jdict-pos", { left, top });
       }
     }
     modalBox.classList.remove("mt-dragging");
@@ -1412,7 +1445,7 @@ function initJsymDragBehavior(modalBox, headerElem) {
       const left = parseFloat(modalBox.style.left);
       const top = parseFloat(modalBox.style.top);
       if (!isNaN(left) && !isNaN(top)) {
-        chrome.storage.local.set({ "mt-jsym-pos": { left, top } });
+        savePosition("mt-jsym-pos", { left, top });
       }
     }
     modalBox.classList.remove("mt-dragging");
@@ -1514,7 +1547,7 @@ function initMwikiDragBehavior(modalBox, headerElem) {
       const left = parseFloat(modalBox.style.left);
       const top = parseFloat(modalBox.style.top);
       if (!isNaN(left) && !isNaN(top)) {
-        chrome.storage.local.set({ "mt-mwiki-pos": { left, top } });
+        savePosition("mt-mwiki-pos", { left, top });
       }
     }
     modalBox.classList.remove("mt-dragging");
@@ -1696,6 +1729,10 @@ function handleJsymGlobalKeydown(e) {
     if (comboMatches(jsymShortcuts[i], e)) {
       e.preventDefault();
       e.stopPropagation();
+      if (!isExtensionAlive()) {
+        showReloadNotice();
+        return;
+      }
       insertSymbolShortcut(jsymShortcuts[i].symbol);
       return;
     }
@@ -2351,7 +2388,11 @@ function escapeHtml(str) {
 
 // Execute on load
 syncAccount();
-initFloatingWidget();
-loadJsymShortcuts();
-document.addEventListener("keydown", handleJsymGlobalKeydown, true);
-initJsymEditor();
+// A page that still holds the widget of an earlier version keeps it until it is refreshed;
+// binding here again would handle every shortcut twice.
+if (!document.getElementById("mt-floating-widget-root")) {
+  initFloatingWidget();
+  loadJsymShortcuts();
+  document.addEventListener("keydown", handleJsymGlobalKeydown, true);
+  initJsymEditor();
+}
