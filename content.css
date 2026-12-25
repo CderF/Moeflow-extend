@@ -841,6 +841,19 @@ html[data-mt-theme="dark"] .mt-icon-dark {
   padding-bottom: 12px;
 }
 
+.mt-lookup-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+
+button.mt-jdict-link-btn,
+button.mt-mwiki-link-btn {
+  font-family: inherit;
+  cursor: pointer;
+}
+
 .mt-jdict-link-btn {
   display: inline-flex;
   align-items: center;

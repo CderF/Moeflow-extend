@@ -331,6 +331,8 @@ function initFloatingWidget() {
   const jdictCloseBtn = document.getElementById("mt-jdict-close-btn");
   const jdictInput = document.getElementById("mt-jdict-input");
   const jdictSearchBtn = document.getElementById("mt-jdict-search-btn");
+  const jdictBody = document.getElementById("mt-jdict-body");
+  const jdictPlaceholder = jdictBody.innerHTML;
   const jdictTabs = document.querySelectorAll("#mt-jdict-tabs .mt-jdict-tab");
 
   // Japanese Symbols Panel DOM references
@@ -345,6 +347,8 @@ function initFloatingWidget() {
   const mwikiCloseBtn = document.getElementById("mt-mwiki-close-btn");
   const mwikiInput = document.getElementById("mt-mwiki-input");
   const mwikiSearchBtn = document.getElementById("mt-mwiki-search-btn");
+  const mwikiBody = document.getElementById("mt-mwiki-body");
+  const mwikiPlaceholder = mwikiBody.innerHTML;
   const mwikiTabs = document.querySelectorAll("#mt-mwiki-tabs .mt-mwiki-tab");
 
   // --- Level-2 Theme Sub-capsule Manager ---
@@ -575,6 +579,10 @@ function initFloatingWidget() {
         tab.classList.add("mt-active");
         if (jdictInput && jdictInput.value.trim()) {
           doJdictSearch();
+        } else {
+          // Nothing to look up: drop the previous source's result and any pending lookup
+          latestJdictLookup++;
+          jdictBody.innerHTML = jdictPlaceholder;
         }
       });
     });
@@ -642,6 +650,10 @@ function initFloatingWidget() {
         tab.classList.add("mt-active");
         if (mwikiInput && mwikiInput.value.trim()) {
           doMwikiSearch();
+        } else {
+          // Nothing to look up: drop the previous source's result and any pending lookup
+          latestMwikiLookup++;
+          mwikiBody.innerHTML = mwikiPlaceholder;
         }
       });
     });
@@ -1873,8 +1885,11 @@ function initJsymEditor() {
   if (body) body.addEventListener("click", handleJsymEditorClick);
 }
 
-function doJdictSearch() {
+// Only the response of the latest lookup may be rendered
+let latestJdictLookup = 0;
+let latestMwikiLookup = 0;
 
+function doJdictSearch() {
   const inputElem = document.getElementById("mt-jdict-input");
   const bodyElem = document.getElementById("mt-jdict-body");
   if (!inputElem || !bodyElem) return;
@@ -1899,15 +1914,19 @@ function doJdictSearch() {
     </div>
   `;
 
+  const lookupId = ++latestJdictLookup;
   safeSendMessage({ type: "FETCH_DICT", query, dictType }, (res) => {
+    if (lookupId !== latestJdictLookup) return;
     if (!res || !res.success) {
       const errMsg = (res && res.error) ? res.error : "网络请求失败，请稍后再试";
-      renderJdictError(errMsg, res ? res.targetUrl : null);
+      renderJdictError(errMsg, res ? res.targetUrl : null, query);
       return;
     }
 
     if (res.source === "moji") {
       renderMojiResults(res, query);
+    } else if (res.notFound) {
+      renderWeblioNotFound(query, res.targetUrl);
     } else {
       parseAndRenderWeblio(res.html, res.dictType, res.query, res.targetUrl);
     }
@@ -2062,12 +2081,25 @@ function appendSafeChildren(source, target, baseUrl) {
   });
 }
 
+function renderWeblioNotFound(query, targetUrl) {
+  const bodyElem = document.getElementById("mt-jdict-body");
+  if (!bodyElem) return;
+  bodyElem.innerHTML = `
+    <div class="mt-jdict-notfound">
+      <div style="font-size: 28px; margin-bottom: 8px;">🔍</div>
+      <div class="mt-jdict-notfound-title">未找到与“${escapeHtml(query)}”匹配的词条</div>
+      <div class="mt-jdict-notfound-sub">您可以切换到“日中 / 中日 (MOJi)”Tab 查询，或在 Weblio 官网直接查看。</div>
+      <a href="${escapeHtml(targetUrl)}" target="_blank" rel="noopener noreferrer" class="mt-jdict-link-btn">在 Weblio 网页版中查看 ↗</a>
+    </div>
+  `;
+}
+
 function parseAndRenderWeblio(html, dictType, query, targetUrl) {
   const bodyElem = document.getElementById("mt-jdict-body");
   if (!bodyElem) return;
 
   if (!html || typeof html !== "string") {
-    renderJdictError("未能获取到词条数据", targetUrl);
+    renderJdictError("未能获取到词条数据", targetUrl, query);
     return;
   }
 
@@ -2085,14 +2117,7 @@ function parseAndRenderWeblio(html, dictType, query, targetUrl) {
       (!doc.querySelector(".kiji") && !doc.querySelector(".tit-Midashi") && !doc.querySelector("#main"));
 
     if (isNotFound) {
-      bodyElem.innerHTML = `
-        <div class="mt-jdict-notfound">
-          <div style="font-size: 28px; margin-bottom: 8px;">🔍</div>
-          <div class="mt-jdict-notfound-title">未找到与“${escapeHtml(query)}”匹配的词条</div>
-          <div class="mt-jdict-notfound-sub">您可以切换顶部的词典分类（如从“日中”切换到“日日”），或在 Weblio 官网直接查看。</div>
-          <a href="${escapeHtml(targetUrl)}" target="_blank" rel="noopener noreferrer" class="mt-jdict-link-btn">在 Weblio 网页版中查看 ↗</a>
-        </div>
-      `;
+      renderWeblioNotFound(query, targetUrl);
       return;
     }
 
@@ -2120,20 +2145,27 @@ function parseAndRenderWeblio(html, dictType, query, targetUrl) {
     bodyElem.firstElementChild.prepend(...cards);
   } catch (err) {
     console.error("[MT] Parse Weblio error:", err);
-    renderJdictError("解析词条时出错", targetUrl);
+    renderJdictError("解析词条时出错", targetUrl, query);
   }
 }
 
-function renderJdictError(errMsg, targetUrl) {
+function renderJdictError(errMsg, targetUrl, query) {
   const bodyElem = document.getElementById("mt-jdict-body");
   if (!bodyElem) return;
   bodyElem.innerHTML = `
     <div class="mt-jdict-notfound">
       <div style="font-size: 28px; margin-bottom: 8px;">⚠️</div>
       <div class="mt-jdict-notfound-title">${escapeHtml(errMsg)}</div>
-      ${targetUrl ? `<a href="${escapeHtml(targetUrl)}" target="_blank" rel="noopener noreferrer" class="mt-jdict-link-btn">直接前往 Weblio 查看 ↗</a>` : ""}
+      <div class="mt-lookup-actions">
+        <button type="button" class="mt-jdict-link-btn">重试</button>
+        ${targetUrl ? `<a href="${escapeHtml(targetUrl)}" target="_blank" rel="noopener noreferrer" class="mt-jdict-link-btn">前往网页版查看 ↗</a>` : ""}
+      </div>
     </div>
   `;
+  bodyElem.querySelector("button").addEventListener("click", () => {
+    document.getElementById("mt-jdict-input").value = query;
+    doJdictSearch();
+  });
 }
 
 function doMwikiSearch() {
@@ -2161,22 +2193,26 @@ function doMwikiSearch() {
     </div>
   `;
 
+  const lookupId = ++latestMwikiLookup;
   safeSendMessage({ type: "FETCH_MEME_WIKI", query, wikiType }, (res) => {
+    if (lookupId !== latestMwikiLookup) return;
     if (!res || !res.success) {
       const errMsg = (res && res.error) ? res.error : "网络请求失败，请稍后再试";
-      renderMwikiError(errMsg, res ? res.targetUrl : null);
+      renderMwikiError(errMsg, res ? res.targetUrl : null, query);
       return;
     }
 
     if (res.source === "moegirl") {
       renderMoegirlResults(res, query);
+    } else if (res.notFound) {
+      renderPixivNotFound(query, res.targetUrl);
     } else {
       parseAndRenderPixiv(res, res.query, res.targetUrl);
     }
   });
 }
 
-function renderMwikiError(errMsg, targetUrl) {
+function renderMwikiError(errMsg, targetUrl, query) {
   const bodyElem = document.getElementById("mt-mwiki-body");
   if (!bodyElem) return;
 
@@ -2188,9 +2224,16 @@ function renderMwikiError(errMsg, targetUrl) {
     <div class="mt-mwiki-notfound">
       <div style="font-size: 28px; margin-bottom: 8px;">⚠️</div>
       <div class="mt-mwiki-notfound-title">${escapeHtml(errMsg)}</div>
-      ${linkBtn}
+      <div class="mt-lookup-actions">
+        <button type="button" class="mt-mwiki-link-btn">重试</button>
+        ${linkBtn}
+      </div>
     </div>
   `;
+  bodyElem.querySelector("button").addEventListener("click", () => {
+    document.getElementById("mt-mwiki-input").value = query;
+    doMwikiSearch();
+  });
 }
 
 function renderMoegirlResults(res, query) {
@@ -2260,6 +2303,19 @@ function renderMoegirlResults(res, query) {
   `;
 }
 
+function renderPixivNotFound(query, targetUrl) {
+  const bodyElem = document.getElementById("mt-mwiki-body");
+  if (!bodyElem) return;
+  bodyElem.innerHTML = `
+    <div class="mt-mwiki-notfound">
+      <div style="font-size: 28px; margin-bottom: 8px;">🔍</div>
+      <div class="mt-mwiki-notfound-title">Pixiv百科未找到与“${escapeHtml(query)}”匹配的词条</div>
+      <div class="mt-mwiki-notfound-sub">您可以尝试切换到“萌娘百科”Tab 查询，或直接前往 Pixiv 百科事典。</div>
+      <a href="${escapeHtml(targetUrl)}" target="_blank" rel="noopener noreferrer" class="mt-mwiki-link-btn">在 Pixiv 百科查看原网页 ↗</a>
+    </div>
+  `;
+}
+
 function parseAndRenderPixiv(res, query, targetUrl) {
   const bodyElem = document.getElementById("mt-mwiki-body");
   if (!bodyElem) return;
@@ -2286,14 +2342,7 @@ function parseAndRenderPixiv(res, query, targetUrl) {
         bodyText.includes("404 Not Found");
 
       if (isNotFound && !summaryText) {
-        bodyElem.innerHTML = `
-          <div class="mt-mwiki-notfound">
-            <div style="font-size: 28px; margin-bottom: 8px;">🔍</div>
-            <div class="mt-mwiki-notfound-title">Pixiv百科未找到与“${escapeHtml(query)}”匹配的词条</div>
-            <div class="mt-mwiki-notfound-sub">您可以尝试切换到“萌娘百科”Tab 查询，或直接前往 Pixiv 百科事典。</div>
-            <a href="${escapeHtml(targetUrl)}" target="_blank" rel="noopener noreferrer" class="mt-mwiki-link-btn">在 Pixiv 百科查看原网页 ↗</a>
-          </div>
-        `;
+        renderPixivNotFound(query, targetUrl);
         return;
       }
 

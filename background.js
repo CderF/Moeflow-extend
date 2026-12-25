@@ -381,26 +381,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
 
           if (dictType === "ja") {
             // Weblio 日日 (国語)
-            const targetUrl = "https://www.weblio.jp/content/" + encodeURIComponent(trimmed);
-            try {
-              const res = await fetch(targetUrl, {
-                headers: {
-                  "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
-                  "Accept-Language": "ja,zh-CN,zh;q=0.9,en;q=0.8"
-                }
-              });
-
-              if (!res.ok) {
-                sendResponse({ success: false, error: `请求失败 (HTTP ${res.status})`, targetUrl, source: "weblio" });
-                break;
-              }
-
-              const htmlText = await res.text();
-              sendResponse({ success: true, source: "weblio", html: htmlText, targetUrl, query: trimmed, dictType });
-            } catch (fetchErr) {
-              console.error("[Background] Fetch Weblio error:", fetchErr);
-              sendResponse({ success: false, error: "网络请求失败，请检查网络连接", targetUrl, source: "weblio" });
-            }
+            sendResponse(await fetchWeblio(trimmed));
           } else {
             // MOJi 辞書 (日中 / 中日)
             const mojiResult = await fetchMojiDict(trimmed);
@@ -538,6 +519,47 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   return true; // Keep message channel open for async response
 });
 
+// Moegirl regularly needs 5-6 seconds, so anything much shorter would cut off valid answers
+const LOOKUP_TIMEOUT = 12_000;
+
+/**
+ * Failure response for a dictionary / wiki lookup, telling timeouts, rejections and network errors apart
+ */
+function lookupFailure({ source, name, targetUrl, signal, status, err }) {
+  let error = `${name}网络请求失败，请检查网络连接后重试`;
+  if (signal.aborted) error = `${name}响应超时，请稍后重试`;
+  else if (status === 429) error = `${name}请求过于频繁，请稍后重试`;
+  else if (status) error = `${name}请求失败 (HTTP ${status})`;
+  console.warn(`[Background] ${source} lookup failed:`, err || status);
+  return { success: false, error, targetUrl, source };
+}
+
+/**
+ * Fetch entry HTML from Weblio 国語
+ */
+async function fetchWeblio(query) {
+  const targetUrl = `https://www.weblio.jp/content/${encodeURIComponent(query)}`;
+  const signal = AbortSignal.timeout(LOOKUP_TIMEOUT);
+  const failure = (reason) => lookupFailure({ source: "weblio", name: "Weblio ", targetUrl, signal, ...reason });
+
+  try {
+    const res = await fetch(targetUrl, {
+      headers: {
+        "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+        "Accept-Language": "ja,zh-CN,zh;q=0.9,en;q=0.8"
+      },
+      signal
+    });
+    // Weblio answers unknown words with 404
+    if (res.status === 404) return { success: true, source: "weblio", notFound: true, targetUrl, query, dictType: "ja" };
+    if (!res.ok) return failure({ status: res.status });
+
+    return { success: true, source: "weblio", html: await res.text(), targetUrl, query, dictType: "ja" };
+  } catch (err) {
+    return failure({ err });
+  }
+}
+
 /**
  * Fetch word details from MOJi 辞書 REST API
  */
@@ -548,13 +570,15 @@ async function fetchMojiDict(query) {
     "X-MOJI-OS": "PCWeb",
     "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
   };
+  const signal = AbortSignal.timeout(LOOKUP_TIMEOUT);
+  const failure = (reason) => lookupFailure({ source: "moji", name: "MOJi 辞書", targetUrl, signal, ...reason });
 
   try {
     const searchUrl = `https://api.mojidict.com/app/mojidict/api/v2/search/all?text=${encodeURIComponent(query)}&types=102`;
-    const searchRes = await fetch(searchUrl, { headers });
+    const searchRes = await fetch(searchUrl, { headers, signal });
 
     if (!searchRes.ok) {
-      return { success: false, error: `MOJi API 响应异常 (HTTP ${searchRes.status})`, targetUrl, source: "moji" };
+      return failure({ status: searchRes.status });
     }
 
     const searchData = await searchRes.json();
@@ -565,6 +589,7 @@ async function fetchMojiDict(query) {
     }
 
     const wordsDetailList = [];
+    let detailStatus;
 
     for (const item of list) {
       const targetId = item.targetId;
@@ -572,9 +597,11 @@ async function fetchMojiDict(query) {
 
       try {
         const detailUrl = `https://api.mojidict.com/app/mojidict/api/v1/word/detailInfo?wordId=${targetId}`;
-        const detailRes = await fetch(detailUrl, { headers });
+        const detailRes = await fetch(detailUrl, { headers, signal });
 
-        if (detailRes.ok) {
+        if (!detailRes.ok) {
+          detailStatus = detailRes.status;
+        } else {
           const detailData = await detailRes.json();
           const wObj = detailData.word || {};
           const detailsArr = detailData.details || [];
@@ -615,13 +642,16 @@ async function fetchMojiDict(query) {
         }
       } catch (dErr) {
         console.warn("[Background] Fetch word detail error:", dErr);
+        if (signal.aborted) break;
       }
     }
 
+    // The word exists but none of its details could be loaded
+    if (wordsDetailList.length === 0) return failure({ status: detailStatus });
+
     return { success: true, source: "moji", query, targetUrl, words: wordsDetailList };
   } catch (err) {
-    console.error("[Background] MOJi search error:", err);
-    return { success: false, error: "MOJi 辞書网络请求失败", targetUrl, source: "moji" };
+    return failure({ err });
   }
 }
 
@@ -635,15 +665,22 @@ async function fetchMoegirlWiki(query) {
     "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
     "Accept-Language": "zh-CN,zh;q=0.9,en;q=0.8"
   };
+  const signal = AbortSignal.timeout(LOOKUP_TIMEOUT);
+  const failure = (reason) => lookupFailure({ source: "moegirl", name: "萌娘百科", targetUrl, signal, ...reason });
 
   try {
-    const res = await fetch(targetUrl, { headers });
+    const res = await fetch(targetUrl, { headers, signal });
     if (!res.ok) {
-      return { success: false, error: `萌娘百科请求失败 (HTTP ${res.status})`, targetUrl, source: "moegirl" };
+      return failure({ status: res.status });
     }
 
     const finalUrl = res.url || targetUrl;
     const htmlText = await res.text();
+
+    // An exact match redirects to the entry; otherwise MediaWiki stays on its search page
+    if (/"wgCanonicalSpecialPageName":\s*"Search"/.test(htmlText)) {
+      return { success: true, source: "moegirl", query, targetUrl: finalUrl, results: [] };
+    }
 
     // Extract title from <h1 id="firstHeading"> or <title>
     const titleMatch = htmlText.match(/<h1[^>]*id=["']firstHeading["'][^>]*>([\s\S]*?)<\/h1>/i) || htmlText.match(/<title>([\s\S]*?)<\/title>/i);
@@ -669,8 +706,7 @@ async function fetchMoegirlWiki(query) {
       results: [{ title: title || query, url: finalUrl }]
     };
   } catch (err) {
-    console.error("[Background] Moegirl search error:", err);
-    return { success: false, error: "萌娘百科网络请求失败，请检查网络连接", targetUrl, source: "moegirl" };
+    return failure({ err });
   }
 }
 
@@ -678,29 +714,24 @@ async function fetchMoegirlWiki(query) {
  * Fetch article HTML & OGP from ピクシブ百科事典 (Pixiv Dic)
  */
 async function fetchPixivDic(query) {
-  const directUrl = `https://dic.pixiv.net/a/${encodeURIComponent(query)}`;
+  const targetUrl = `https://dic.pixiv.net/a/${encodeURIComponent(query)}`;
   const searchUrl = `https://dic.pixiv.net/search?query=${encodeURIComponent(query)}`;
   const headers = {
     "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
     "Accept-Language": "ja,zh-CN,zh;q=0.9,en;q=0.8",
     "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
   };
+  const signal = AbortSignal.timeout(LOOKUP_TIMEOUT);
+  const failure = (reason) => lookupFailure({ source: "pixiv", name: "Pixiv 百科", targetUrl, signal, ...reason });
 
   try {
-    let res = await fetch(directUrl, { headers });
-    let finalUrl = directUrl;
-
-    if (!res.ok) {
-      finalUrl = searchUrl;
-      res = await fetch(searchUrl, { headers });
-    }
-
-    if (!res.ok) {
-      return { success: false, error: `Pixiv百科 请求失败 (HTTP ${res.status})`, targetUrl: searchUrl, source: "pixiv" };
-    }
+    const res = await fetch(targetUrl, { headers, signal });
+    // The search page lists related entries, so link there when the entry itself is missing
+    if (res.status === 404) return { success: true, source: "pixiv", notFound: true, targetUrl: searchUrl, query };
+    if (!res.ok) return failure({ status: res.status });
 
     const htmlText = await res.text();
-    finalUrl = res.url || finalUrl;
+    const finalUrl = res.url || targetUrl;
 
     // Extract OGP title
     const titleMatch = htmlText.match(/<meta\s+(?:property|name)=["']og:title["']\s+content=["']([^"']+)["']/i) || htmlText.match(/<title>([\s\S]*?)<\/title>/i);
@@ -725,8 +756,7 @@ async function fetchPixivDic(query) {
       thumbnail: imageUrl
     };
   } catch (err) {
-    console.error("[Background] Fetch Pixiv Dic error:", err);
-    return { success: false, error: "Pixiv百科网络请求失败，请检查网络连接", targetUrl: searchUrl, source: "pixiv" };
+    return failure({ err });
   }
 }
 
