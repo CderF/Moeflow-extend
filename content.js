@@ -788,9 +788,6 @@ function initFloatingWidget() {
   if (syncFeishuBtn) {
     syncFeishuBtn.addEventListener("click", () => {
       if (syncFeishuBtn.disabled) return;
-      const projectId = extractCurrentProjectId();
-      if (!projectId) return;
-
       const origHTML = syncFeishuBtn.innerHTML;
       syncFeishuBtn.disabled = true;
       syncFeishuBtn.innerHTML = `
@@ -801,7 +798,7 @@ function initFloatingWidget() {
         同步中
       `;
 
-      safeSendMessage({ type: "SYNC_PROJECT_TO_FEISHU", projectId }, (res) => {
+      safeSendMessage({ type: "SYNC_PROJECT_TO_FEISHU", url: location.href }, (res) => {
         syncFeishuBtn.disabled = false;
         if (res && res.success) {
           syncFeishuBtn.innerHTML = `
@@ -1062,18 +1059,7 @@ function positionSubMenu(triggerBtn, subMenu, direction) {
   }
 }
 
-function extractCurrentProjectId() {
-  const href = window.location.href || "";
-  const pathname = window.location.pathname || "";
-  const match = (href + " " + pathname).match(/(?:projects|workspace|editor)\/([a-fA-F0-9]{24})/);
-  if (match && match[1]) {
-    return match[1];
-  }
-  return null;
-}
-
 function loadAndRenderStats() {
-  const currentProjectId = extractCurrentProjectId();
   const body = document.getElementById("mt-modal-body-content");
 
   if (body) {
@@ -1088,21 +1074,18 @@ function loadAndRenderStats() {
     `;
   }
 
-  if (!currentProjectId) {
-    renderNoActiveProjectState();
-    return;
-  }
-
-  safeSendMessage({ type: "FETCH_SINGLE_PROJECT", projectId: currentProjectId }, (res) => {
+  safeSendMessage({ type: "FETCH_SINGLE_PROJECT", url: location.href }, (res) => {
     if (res && res.success && res.projectStats) {
       renderSingleProjectStatsInModal(res.projectStats, res.userProfile);
+    } else if (res && res.noProject) {
+      renderNoActiveProjectState();
     } else if (res && res.needLogin) {
       renderNoActiveProjectState(res.error);
     } else {
       // Fallback: search cached user projects
       safeSendMessage({ type: "GET_CACHED_STATS" }, (cacheRes) => {
         if (cacheRes && cacheRes.stats && cacheRes.stats.projectList) {
-          const match = cacheRes.stats.projectList.find(p => String(p.id) === String(currentProjectId));
+          const match = cacheRes.stats.projectList.find(p => String(p.id) === String(res?.projectId));
           if (match) {
             renderSingleProjectStatsInModal(match, cacheRes.userProfile);
             return;

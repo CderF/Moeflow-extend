@@ -5,6 +5,7 @@
 
 import { AuthError, AUTH_COOKIE_NAME, getAuthToken, checkConnection, getUserInfo, getUserProjects, getUserProjectsFirstPage, getTeamProjects, calculateWorkStats, getPlantationTeamMemberRole, normalizeTeamRole, getSingleProjectDetail, isPlantationProject, getProjectMembers, TEAM_PLANTATION_ID, buildFeishuRowsFromProjects, extractMangaName } from "./utils/moetranApi.js";
 import { saveFeishuConfig, getFeishuConfig, getOrCreateFeishuSyncContext, batchUpsertMangasToFeishu } from "./utils/feishuSync.js";
+import { parseProjectUrl, resolveProjectId } from "./utils/moetranApi.js";
 
 async function injectContentScriptToAllTabs() {
   try {
@@ -301,36 +302,52 @@ async function syncProjectToFeishu(projectId) {
 // Automatic Feishu sync when a tab leaves a project. Tab events are used instead of page events
 // because a message sent by a closing page is lost while the service worker is asleep.
 const OPEN_PROJECTS_KEY = "openProjects"; // { [tabId]: projectId }
+const UNRESOLVED_TABS_KEY = "unresolvedTabs"; // { [tabId]: url } translator pages whose project lookup failed
 let openProjectsQueue = Promise.resolve();
 
 /**
- * Record what a tab shows now, and sync the project it has just left.
+ * Record what a tab shows now, and sync the projects it has left.
  * @param {number} tabId
- * @param {string|null} url New URL of the tab, or null when it was closed
+ * @param {string|null} [url] New URL of the tab, or null when it was closed.
+ *   Omit it to only look up again a translator page whose lookup failed before.
  */
 function trackTabProject(tabId, url) {
   const run = openProjectsQueue.then(async () => {
-    const { [OPEN_PROJECTS_KEY]: openProjects = {} } = await chrome.storage.session.get(OPEN_PROJECTS_KEY);
-    const previous = openProjects[tabId] || null;
-    // 图片翻译页的网址不含项目 ID，从项目页进入后仍视为在该项目中
-    if (previous && url && /^https:\/\/([^/]+\.)?moetran\.com\/image-translator\//.test(url)) return null;
+    const { [OPEN_PROJECTS_KEY]: openProjects = {}, [UNRESOLVED_TABS_KEY]: unresolvedTabs = {} } =
+      await chrome.storage.session.get([OPEN_PROJECTS_KEY, UNRESOLVED_TABS_KEY]);
+    const unresolved = unresolvedTabs[tabId];
+    const left = [];
+    const visit = async (pageUrl) => {
+      let current;
+      try {
+        current = await resolveProjectId(pageUrl);
+      } catch (e) {
+        console.warn("[Background] Failed to identify the project of a translator page:", e);
+        unresolvedTabs[tabId] = pageUrl; // 无法确认是否已离开，保持原来的记录，之后再查
+        return;
+      }
+      delete unresolvedTabs[tabId];
+      const previous = openProjects[tabId] || null;
+      if (current === previous) return;
+      if (previous) left.push(previous);
+      if (current) openProjects[tabId] = current;
+      else delete openProjects[tabId];
+    };
 
-    const match = url && url.match(/^https:\/\/(?:[^/]+\.)?moetran\.com\/.*?(?:projects|workspace|editor)\/([a-fA-F0-9]{24})/);
-    const current = match ? match[1] : null;
-    if (current === previous) return null;
-
-    if (current) openProjects[tabId] = current;
-    else delete openProjects[tabId];
-    await chrome.storage.session.set({ [OPEN_PROJECTS_KEY]: openProjects });
-    return previous;
+    // 离开之前没能识别的翻译页时再查一次，否则会漏掉它所属的项目
+    if (unresolved && unresolved !== url) await visit(unresolved);
+    if (url !== undefined) await visit(url);
+    await chrome.storage.session.set({ [OPEN_PROJECTS_KEY]: openProjects, [UNRESOLVED_TABS_KEY]: unresolvedTabs });
+    return left;
   });
   openProjectsQueue = run.catch(() => {});
 
-  return run.then(async (leftProjectId) => {
-    if (!leftProjectId) return;
-    // 离开后不会再有下一次同步，不能使用缓存中的旧进度
-    _teamProjCache = null;
-    await syncProjectToFeishu(leftProjectId);
+  return run.then(async (leftProjectIds) => {
+    for (const projectId of leftProjectIds) {
+      // 离开后不会再有下一次同步，不能使用缓存中的旧进度
+      _teamProjCache = null;
+      await syncProjectToFeishu(projectId);
+    }
   }).catch((e) => console.warn("[Background] Leave-project sync failed:", e));
 }
 
@@ -343,6 +360,7 @@ chrome.runtime.onInstalled.addListener(trackOpenTabs);
 chrome.runtime.onStartup.addListener(trackOpenTabs);
 chrome.tabs.onUpdated.addListener((tabId, changeInfo) => {
   if (changeInfo.url) trackTabProject(tabId, changeInfo.url);
+  else if (changeInfo.status === "complete") trackTabProject(tabId); // 刷新页面时网址不变
 });
 chrome.tabs.onRemoved.addListener((tabId) => trackTabProject(tabId, null));
 
@@ -366,17 +384,18 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         }
 
         case "FETCH_SINGLE_PROJECT": {
-          const { projectId } = message;
           const { userProfile } = await chrome.storage.local.get("userProfile");
-          if (!projectId) {
-            sendResponse({ success: false, error: "未指定项目 ID", userProfile: userProfile || null });
+          if (!parseProjectUrl(message.url)) {
+            sendResponse({ success: false, noProject: true, userProfile: userProfile || null });
             break;
           }
+          const projectId = await resolveProjectId(message.url);
+          trackTabProject(sender.tab?.id);
           const singleStats = await getSingleProjectDetail(projectId);
           if (singleStats) {
             sendResponse({ success: true, projectStats: singleStats, userProfile: userProfile || null });
           } else {
-            sendResponse({ success: false, error: "无法获取该项目数据", userProfile: userProfile || null });
+            sendResponse({ success: false, projectId, error: "无法获取该项目数据", userProfile: userProfile || null });
           }
           break;
         }
@@ -462,11 +481,12 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         }
 
         case "SYNC_PROJECT_TO_FEISHU": {
-          const { projectId } = message;
+          const projectId = await resolveProjectId(message.url);
           if (!projectId) {
-            sendResponse({ success: false, error: "未提供项目 ID" });
+            sendResponse({ success: false, error: "当前页面不属于任何项目" });
             break;
           }
+          trackTabProject(sender.tab?.id);
           sendResponse(await syncProjectToFeishu(projectId));
           break;
         }

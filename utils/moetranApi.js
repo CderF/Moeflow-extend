@@ -627,6 +627,44 @@ export function formatSingleProjectStats(proj) {
   };
 }
 
+const MOETRAN_PAGE = /^https:\/\/(?:[^/]+\.)?moetran\.com\//;
+
+/**
+ * Find out what a page address refers to. This is the only place that knows the site's address formats.
+ * @param {string} url
+ * @returns {{projectId: string}|{fileId: string, targetId: string}|null}
+ */
+export function parseProjectUrl(url) {
+  if (!url || !MOETRAN_PAGE.test(url)) return null;
+  // Translator addresses hold an image and a translation target instead of the project
+  const image = url.match(/\/image-translator\/([a-fA-F0-9]{24})-([a-fA-F0-9]{24})/);
+  if (image) return { fileId: image[1], targetId: image[2] };
+  const project = url.match(/(?:projects|workspace|editor)\/([a-fA-F0-9]{24})/);
+  return project ? { projectId: project[1] } : null;
+}
+
+const TARGET_PROJECTS_KEY = "targetProjects"; // { [targetId]: projectId }
+
+/**
+ * Get the ID of the project a page belongs to, or null when it belongs to none.
+ * Throws when a translator page's project cannot be looked up.
+ */
+export async function resolveProjectId(url) {
+  const page = parseProjectUrl(url);
+  if (!page) return null;
+  if (page.projectId) return page.projectId;
+
+  // A target belongs to exactly one project, so moving between images needs no new request
+  const { [TARGET_PROJECTS_KEY]: known = {} } = await chrome.storage.session.get(TARGET_PROJECTS_KEY);
+  if (known[page.targetId]) return known[page.targetId];
+
+  const res = await fetchWithAuth(`/v1/files/${page.fileId}`);
+  const projectId = (res.data || res).project_id;
+  if (!projectId) throw new Error("无法识别翻译页所属的项目");
+  await chrome.storage.session.set({ [TARGET_PROJECTS_KEY]: { ...known, [page.targetId]: String(projectId) } });
+  return String(projectId);
+}
+
 /**
  * Fetch detailed stats for a single project by ID
  * @param {string} projectId

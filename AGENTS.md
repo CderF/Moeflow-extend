@@ -81,8 +81,8 @@ Moetran 网站把认证 Token 保存在名为 `token` 的 Cookie 中（非 httpO
 - **项目标题格式**：统一格式化为 `团队名 - 大项目名称 - 小项目名称`（通过 `formatFullProjectTitle` 自动解析）。
 
 ### 维度 3：当前工作项目实时统计 (Single Project Stats)
-- `content.js` 自动从当前页面 URL 匹配项目 ID (`/(?:projects|workspace|editor)\/([a-fA-F0-9]{24})/`)。
-- 发送 `FETCH_SINGLE_PROJECT` 消息给 `background.js` 调用 `getSingleProjectDetail(projectId)` 获取实时句数与进度。
+- 页面属于哪个项目统一由 `parseProjectUrl` / `resolveProjectId` 判断，其他文件不要自行解析网址。项目页网址直接包含项目 ID；翻译页网址 (`/image-translator/{文件ID}-{翻译目标ID}`) 不包含，需通过 `/v1/files/{文件ID}` 的 `project_id` 查询，结果按翻译目标 ID 缓存在 `chrome.storage.session`。
+- `content.js` 发送 `FETCH_SINGLE_PROJECT` 消息（附当前网址）给 `background.js` 调用 `getSingleProjectDetail(projectId)` 获取实时句数与进度。
 
 ### 维度 4：已完成 (Finished) / 进行中 (Active) 状态判定
 - **进度取整**：统一由 `calculateProgress` 计算并向下取整，只有全部句子完成才是 100%（996/1000 为 99%）。
@@ -181,6 +181,7 @@ Moetran 网站把认证 Token 保存在名为 `token` 的 Cookie 中（非 httpO
 
    ```bash
    node tests/progress-check.mjs
+   node tests/project-url-check.mjs   # 支持的项目页、翻译页地址格式
    ```
 
 3. **Playwright E2E 自动化测试** (验证主题预加载、胶囊浮窗与二级选单)：
@@ -216,7 +217,7 @@ Moetran 网站把认证 Token 保存在名为 `token` 的 Cookie 中（非 httpO
 
 关键约束：
 - **串行队列 (`feishuSyncQueue`)**：所有飞书同步任务通过 `enqueueFeishuSync` 排队，防止并发写入造成空行重复或记录碰撞。
-- **离开项目时自动同步 (`trackTabProject`)**：`background.js` 用 `chrome.tabs.onUpdated` / `onRemoved` 判断标签页是否离开项目，每次离开只同步一次；切换标签页、刷新页面、进入图片翻译页都不算离开。不要改回页面事件：Service Worker 休眠时，关闭中的页面发出的消息会丢失。
+- **离开项目时自动同步 (`trackTabProject`)**：`background.js` 用 `chrome.tabs.onUpdated` / `onRemoved` 判断标签页是否离开项目，每次离开只同步一次；切换标签页、刷新页面、进入同一项目的图片翻译页都不算离开；直接打开的翻译页同样会被记录。翻译页识别失败时记入 `unresolvedTabs`，在刷新页面、查看统计、手动同步或离开该页时重新查询。不要改回页面事件：Service Worker 休眠时，关闭中的页面发出的消息会丢失。
 - **30 秒团队项目缓存 (`_teamProjCache`)**：`getCachedTeamProjects()` 在 Service Worker 生命周期内最多每 30 秒真实请求一次 Moetran API。
 - **60 秒飞书记录快照缓存**：`feishuSync.js` 内部对 Bitable 全量记录建立内存快照，避免每次同步都全量拉取表格数据。
 
