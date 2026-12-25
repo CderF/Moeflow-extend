@@ -1027,3 +1027,28 @@ html[data-mt-theme="dark"] .Source__ContentBottomIcon {
 html[data-mt-theme="dark"] .Source__StatusLine--needCheckTranslation {
   background-color: #c99a3c !important;
 }
+
+/* 13-g. 其余残留的浅色线条、白色标签与看不清的图标 */
+html[data-mt-theme="dark"] .ProjectSet__List,
+html[data-mt-theme="dark"] .ProjectTargetList__Header,
+html[data-mt-theme="dark"] .go-invite,
+html[data-mt-theme="dark"] .ContentTitle {
+  border-color: var(--mt-dark-border) !important;
+}
+html[data-mt-theme="dark"] .Source__StatusLine--translationOk {
+  background-color: var(--mt-dark-border) !important;
+}
+html[data-mt-theme="dark"] .ant-select-multiple .ant-select-selection-item {
+  background-color: var(--mt-dark-bg-hover) !important;
+  border-color: var(--mt-dark-border) !important;
+}
+html[data-mt-theme="dark"] .ListItem .fa-layer-group,
+html[data-mt-theme="dark"] .ListItem__RightButton .fa-times,
+html[data-mt-theme="dark"] .go-invite-icon,
+html[data-mt-theme="dark"] .ant-modal-close {
+  color: var(--mt-dark-text-sub) !important;
+}
+html[data-mt-theme="dark"] .ListItem__RightButton:hover .fa-times,
+html[data-mt-theme="dark"] .ant-modal-close:hover {
+  color: #fff !important;
+}
