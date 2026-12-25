@@ -35,7 +35,8 @@ test.describe('Moetran Helper Extension - Scheduled Stats Refresh', () => {
       headless: false,
       args: [
         `--disable-extensions-except=${extensionPath}`,
-        `--load-extension=${extensionPath}`
+        `--load-extension=${extensionPath}`,
+        '--host-resolver-rules=MAP * ~NOTFOUND' // a restarted worker has no fake API yet and must not reach the real one
       ]
     });
     worker = context.serviceWorkers()[0] || await context.waitForEvent('serviceworker');
@@ -66,17 +67,18 @@ test.describe('Moetran Helper Extension - Scheduled Stats Refresh', () => {
     await setToken('A');
     await expect.poll(async () => (await stored()).workStats?.totalSources).toBe(20);
   };
-  const stopWorker = async (popup) => {
-    const cdp = await context.newCDPSession(popup);
+  const stopWorker = async (extensionPage) => {
+    const cdp = await context.newCDPSession(extensionPage);
     await cdp.send('ServiceWorker.enable');
     await cdp.send('ServiceWorker.stopAllWorkers');
     await cdp.send('ServiceWorker.disable');
     await cdp.detach();
   };
-  const openPopup = async () => {
-    const popup = await context.newPage();
-    await popup.goto(worker.url().replace('background.js', 'popup.html'));
-    return popup;
+  // Only gives access to chrome.*; popup.html would start a refresh of its own
+  const openExtensionPage = async () => {
+    const extensionPage = await context.newPage();
+    await extensionPage.goto(worker.url().replace('background.js', 'img/icon.png'));
+    return extensionPage;
   };
 
   test('The alarm refreshes the cached stats', async () => {
@@ -118,9 +120,9 @@ test.describe('Moetran Helper Extension - Scheduled Stats Refresh', () => {
     expect(await requests()).toBe(0);
 
     // The service worker sleeps between two alarms and must still know
-    const popup = await openPopup();
-    await stopWorker(popup);
-    await popup.evaluate(() => chrome.runtime.sendMessage({ type: 'GET_CACHED_STATS' }));
+    const extensionPage = await openExtensionPage();
+    await stopWorker(extensionPage);
+    await extensionPage.evaluate(() => chrome.runtime.sendMessage({ type: 'GET_CACHED_STATS' }));
     expect(await worker.evaluate(() => typeof self.api)).toBe('undefined');
     await mockApi();
     await fireAlarm();
@@ -134,19 +136,19 @@ test.describe('Moetran Helper Extension - Scheduled Stats Refresh', () => {
   });
 
   test('A lost alarm is created again, an existing one keeps its schedule', async () => {
-    const popup = await openPopup();
-    const getAlarm = () => popup.evaluate((name) => chrome.alarms.get(name), ALARM);
-    const wake = () => popup.evaluate(() => chrome.runtime.sendMessage({ type: 'GET_CACHED_STATS' }));
+    const extensionPage = await openExtensionPage();
+    const getAlarm = () => extensionPage.evaluate((name) => chrome.alarms.get(name), ALARM);
+    const wake = () => extensionPage.evaluate(() => chrome.runtime.sendMessage({ type: 'GET_CACHED_STATS' }));
     await expect.poll(async () => (await getAlarm())?.periodInMinutes).toBe(30);
 
     const { scheduledTime } = await getAlarm();
-    await stopWorker(popup);
+    await stopWorker(extensionPage);
     await wake();
-    await popup.waitForTimeout(500);
+    await extensionPage.waitForTimeout(500);
     expect((await getAlarm()).scheduledTime).toBe(scheduledTime);
 
-    await popup.evaluate((name) => chrome.alarms.clear(name), ALARM);
-    await stopWorker(popup);
+    await extensionPage.evaluate((name) => chrome.alarms.clear(name), ALARM);
+    await stopWorker(extensionPage);
     await wake();
     await expect.poll(async () => (await getAlarm())?.periodInMinutes).toBe(30);
   });
