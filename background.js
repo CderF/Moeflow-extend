@@ -3,8 +3,9 @@
  * Handles background statistics sync, message handling, and token management.
  */
 
-import { AuthError, AUTH_COOKIE_NAME, getAuthToken, getUserInfo, getUserProjects, getUserProjectsFirstPage, getTeamProjects, calculateWorkStats, getPlantationTeamMemberRole, normalizeTeamRole, getSingleProjectDetail, parseProjectUrl, resolveProjectId, isPlantationProject, getProjectMembers, TEAM_PLANTATION_ID, buildFeishuRowsFromProjects, extractMangaName } from "./utils/moetranApi.js";
+import { AuthError, AUTH_COOKIE_NAME, getAuthToken, getUserInfo, getUserProjects, getUserProjectsFirstPage, getTeamProjects, calculateWorkStats, getPlantationTeamMemberRole, normalizeTeamRole, getSingleProjectDetail, isPlantationProject, getProjectMembers, TEAM_PLANTATION_ID, buildFeishuRowsFromProjects, extractMangaName } from "./utils/moetranApi.js";
 import { saveFeishuConfig, getFeishuConfig, getOrCreateFeishuSyncContext, batchUpsertMangasToFeishu } from "./utils/feishuSync.js";
+import { parseProjectUrl, resolveProjectId } from "./utils/moetranApi.js";
 
 async function injectContentScriptToAllTabs() {
   try {
