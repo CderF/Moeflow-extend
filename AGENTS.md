@@ -33,6 +33,7 @@ Moeflow-extend/
 │   ├── icon.png              # 浅色模式图标
 │   └── icon-white.png        # 深色模式图标
 ├── tests/
+│   ├── progress-check.mjs    # 进度取整与完成状态单元测试
 │   ├── theme.spec.mjs        # Playwright E2E 自动化测试用例
 │   ├── feishu-rows-check.mjs # 飞书行构建业务逻辑单元测试 (话数选取、状态判定、批量字段适配)
 │   └── feishu-sync-check.mjs # 飞书写入流程测试 (读取失败中止、写入失败重试、不产生重复行)
@@ -78,6 +79,7 @@ Moetran 网站把认证 Token 保存在名为 `token` 的 Cookie 中（非 httpO
 - 发送 `FETCH_SINGLE_PROJECT` 消息给 `background.js` 调用 `getSingleProjectDetail(projectId)` 获取实时句数与进度。
 
 ### 维度 4：已完成 (Finished) / 进行中 (Active) 状态判定
+- **进度取整**：统一由 `calculateProgress` 计算并向下取整，只有全部句子完成才是 100%（996/1000 为 99%）。
 - **已完成 (Finished)**：`sourceCount > 0` 且 **翻译进度 === 100%** 并且 **校对进度 === 100%**。
 - **进行中 (Active)**：翻译或校对进度任意一项未达到 100%（或项目句数为 0）。
 
@@ -155,6 +157,10 @@ Moetran 网站把认证 Token 保存在名为 `token` 的 Cookie 中（非 httpO
      console.log("Stats test passed:", stats.finishedProjects === 1);
    });
    '
+   ```
+
+   ```bash
+   node tests/progress-check.mjs
    ```
 
 3. **Playwright E2E 自动化测试** (验证主题预加载、胶囊浮窗与二级选单)：

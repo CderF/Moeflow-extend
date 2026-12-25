@@ -467,6 +467,13 @@ export function formatFullProjectTitle(proj, isPlantation = false) {
 }
 
 /**
+ * Completion percentage, rounded down so that 100 always means every sentence is done
+ */
+function calculateProgress(doneCount, sourceCount) {
+  return sourceCount > 0 ? Math.min(100, Math.floor((doneCount * 100) / sourceCount)) : 0;
+}
+
+/**
  * Calculate combined work statistics for the user
  * @param {Array} projects - List of project objects
  */
@@ -509,8 +516,8 @@ export function calculateWorkStats(projects = []) {
     totalTranslated += translatedCount;
     totalChecked += checkedCount;
 
-    const translationProgress = sourceCount > 0 ? Math.min(100, Math.round((translatedCount / sourceCount) * 100)) : 0;
-    const proofreadProgress = sourceCount > 0 ? Math.min(100, Math.round((checkedCount / sourceCount) * 100)) : 0;
+    const translationProgress = calculateProgress(translatedCount, sourceCount);
+    const proofreadProgress = calculateProgress(checkedCount, sourceCount);
 
     // Both translation AND proofread progress must be 100% to count as finished
     const isFinished = (sourceCount > 0) && (translationProgress === 100) && (proofreadProgress === 100);
@@ -541,8 +548,8 @@ export function calculateWorkStats(projects = []) {
     };
   });
 
-  const overallTranslationProgress = totalSources > 0 ? Math.min(100, Math.round((totalTranslated / totalSources) * 100)) : 0;
-  const overallProofreadProgress = totalSources > 0 ? Math.min(100, Math.round((totalChecked / totalSources) * 100)) : 0;
+  const overallTranslationProgress = calculateProgress(totalTranslated, totalSources);
+  const overallProofreadProgress = calculateProgress(totalChecked, totalSources);
 
   return {
     totalProjects,
@@ -574,8 +581,8 @@ export function formatSingleProjectStats(proj) {
   const translatedCount = getProp(proj, "translatedSourceCount", "translated_source_count") || 0;
   const checkedCount = getProp(proj, "checkedSourceCount", "checked_source_count") || 0;
 
-  const translationProgress = sourceCount > 0 ? Math.min(100, Math.round((translatedCount / sourceCount) * 100)) : 0;
-  const proofreadProgress = sourceCount > 0 ? Math.min(100, Math.round((checkedCount / sourceCount) * 100)) : 0;
+  const translationProgress = calculateProgress(translatedCount, sourceCount);
+  const proofreadProgress = calculateProgress(checkedCount, sourceCount);
 
   const isFinished = (sourceCount > 0) && (translationProgress === 100) && (proofreadProgress === 100);
 
@@ -672,8 +679,8 @@ export function determineChapterStatus(sourceCount, translatedCount, checkedCoun
   if (!translatedCount || translatedCount <= 0) {
     return "待翻译";
   }
-  const translationProgress = sourceCount > 0 ? Math.min(100, Math.round((translatedCount / sourceCount) * 100)) : 0;
-  const proofreadProgress = sourceCount > 0 ? Math.min(100, Math.round((checkedCount / sourceCount) * 100)) : 0;
+  const translationProgress = calculateProgress(translatedCount, sourceCount);
+  const proofreadProgress = calculateProgress(checkedCount, sourceCount);
 
   if (translationProgress < 100) {
     return "翻译中";
