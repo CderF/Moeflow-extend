@@ -3,7 +3,7 @@
  * Handles background statistics sync, message handling, and token management.
  */
 
-import { AuthError, AUTH_COOKIE_NAME, getAuthToken, getUserInfo, getUserProjects, getUserProjectsFirstPage, getTeamProjects, calculateWorkStats, getPlantationTeamMemberRole, normalizeTeamRole, getSingleProjectDetail, isPlantationProject, getProjectMembers, TEAM_PLANTATION_ID, buildFeishuRowsFromProjects, extractMangaName } from "./utils/moetranApi.js";
+import { AuthError, AUTH_COOKIE_NAME, getAuthToken, getUserInfo, getUserProjects, getUserProjectsFirstPage, getTeamProjects, calculateWorkStats, getPlantationTeamMemberRole, normalizeTeamRole, getSingleProjectDetail, parseProjectUrl, resolveProjectId, isPlantationProject, getProjectMembers, TEAM_PLANTATION_ID, buildFeishuRowsFromProjects, extractMangaName } from "./utils/moetranApi.js";
 import { saveFeishuConfig, getFeishuConfig, getOrCreateFeishuSyncContext, batchUpsertMangasToFeishu } from "./utils/feishuSync.js";
 
 async function injectContentScriptToAllTabs() {
@@ -286,11 +286,13 @@ function trackTabProject(tabId, url) {
   const run = openProjectsQueue.then(async () => {
     const { [OPEN_PROJECTS_KEY]: openProjects = {} } = await chrome.storage.session.get(OPEN_PROJECTS_KEY);
     const previous = openProjects[tabId] || null;
-    // 图片翻译页的网址不含项目 ID，从项目页进入后仍视为在该项目中
-    if (previous && url && /^https:\/\/([^/]+\.)?moetran\.com\/image-translator\//.test(url)) return null;
-
-    const match = url && url.match(/^https:\/\/(?:[^/]+\.)?moetran\.com\/.*?(?:projects|workspace|editor)\/([a-fA-F0-9]{24})/);
-    const current = match ? match[1] : null;
+    let current;
+    try {
+      current = await resolveProjectId(url);
+    } catch (e) {
+      console.warn("[Background] Failed to identify the project of a translator page:", e);
+      return null; // 无法确认是否已离开，保持原来的记录
+    }
     if (current === previous) return null;
 
     if (current) openProjects[tabId] = current;
@@ -340,17 +342,17 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         }
 
         case "FETCH_SINGLE_PROJECT": {
-          const { projectId } = message;
           const { userProfile } = await chrome.storage.local.get("userProfile");
-          if (!projectId) {
-            sendResponse({ success: false, error: "未指定项目 ID", userProfile: userProfile || null });
+          if (!parseProjectUrl(message.url)) {
+            sendResponse({ success: false, noProject: true, userProfile: userProfile || null });
             break;
           }
+          const projectId = await resolveProjectId(message.url);
           const singleStats = await getSingleProjectDetail(projectId);
           if (singleStats) {
             sendResponse({ success: true, projectStats: singleStats, userProfile: userProfile || null });
           } else {
-            sendResponse({ success: false, error: "无法获取该项目数据", userProfile: userProfile || null });
+            sendResponse({ success: false, projectId, error: "无法获取该项目数据", userProfile: userProfile || null });
           }
           break;
         }
@@ -444,9 +446,9 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         }
 
         case "SYNC_PROJECT_TO_FEISHU": {
-          const { projectId } = message;
+          const projectId = await resolveProjectId(message.url);
           if (!projectId) {
-            sendResponse({ success: false, error: "未提供项目 ID" });
+            sendResponse({ success: false, error: "当前页面不属于任何项目" });
             break;
           }
           sendResponse(await syncProjectToFeishu(projectId));
