@@ -26,7 +26,6 @@ async function injectContentScriptToAllTabs() {
 
 chrome.runtime.onInstalled.addListener(() => {
   console.log("[种植园尨译助手] Background service worker initialized.");
-  chrome.alarms.create("refreshStatsAlarm", { periodInMinutes: 30 });
   injectContentScriptToAllTabs();
   chrome.storage.local.remove("userToken"); // 旧版本缓存的 Token 副本
   clearAccountDataIfSignedOut();
@@ -35,6 +34,26 @@ chrome.runtime.onInstalled.addListener(() => {
 chrome.runtime.onStartup.addListener(() => {
   injectContentScriptToAllTabs();
   clearAccountDataIfSignedOut();
+});
+
+const STATS_ALARM = "refreshStatsAlarm";
+const STATS_ALARM_MINUTES = 30;
+const AUTH_REJECTED_KEY = "authRejected"; // session storage: the current token was answered with 401
+
+// Alarms may be lost on browser restarts, so check on every service worker start
+async function ensureStatsAlarm() {
+  const alarm = await chrome.alarms.get(STATS_ALARM);
+  if (alarm?.periodInMinutes !== STATS_ALARM_MINUTES) {
+    await chrome.alarms.create(STATS_ALARM, { periodInMinutes: STATS_ALARM_MINUTES });
+  }
+}
+ensureStatsAlarm();
+
+chrome.alarms.onAlarm.addListener(async (alarm) => {
+  if (alarm.name !== STATS_ALARM) return;
+  const { [AUTH_REJECTED_KEY]: rejected } = await chrome.storage.session.get(AUTH_REJECTED_KEY);
+  if (rejected || !(await getAuthToken())) return;
+  await refreshUserStats();
 });
 
 /**
@@ -56,6 +75,7 @@ async function clearAccountDataIfSignedOut() {
 chrome.cookies.onChanged.addListener(async ({ cookie, removed, cause }) => {
   if (cookie.name !== AUTH_COOKIE_NAME || cookie.domain.replace(/^\./, "") !== "moetran.com") return;
   if (removed && cause === "overwrite") return; // followed by an event for the new value
+  await chrome.storage.session.remove(AUTH_REJECTED_KEY);
   await clearAccountData();
   if (!removed) await refreshUserStats();
 });
@@ -114,6 +134,11 @@ async function runStatsRefresh(token) {
 
     if (await isOutdated()) return await refreshUserStats();
 
+    if (projects.incomplete && (await chrome.storage.local.get("workStats")).workStats) {
+      throw new Error("项目列表未能完整读取，已保留上次的数据");
+    }
+    await chrome.storage.session.remove(AUTH_REJECTED_KEY);
+
     if (profile) {
       if (!profile.teamRole) {
         profile.teamRole = normalizeTeamRole(stats.plantationRole);
@@ -134,6 +159,7 @@ async function runStatsRefresh(token) {
   } catch (error) {
     if (await isOutdated()) return await refreshUserStats();
     if (error instanceof AuthError) {
+      if (token) await chrome.storage.session.set({ [AUTH_REJECTED_KEY]: true });
       await clearAccountData();
       return { success: false, needLogin: true, error: error.message, stats: null, userProfile: null };
     }

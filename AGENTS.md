@@ -33,6 +33,7 @@ Moeflow-extend/
 │   ├── icon.png              # 浅色模式图标
 │   └── icon-white.png        # 深色模式图标
 ├── tests/
+│   ├── stats-alarm.spec.mjs  # 统计数据定时刷新 E2E 测试
 │   ├── progress-check.mjs    # 进度取整与完成状态单元测试
 │   ├── theme.spec.mjs        # Playwright E2E 自动化测试用例
 │   ├── feishu-rows-check.mjs # 飞书行构建业务逻辑单元测试 (话数选取、状态判定、批量字段适配)
@@ -82,6 +83,11 @@ Moetran 网站把认证 Token 保存在名为 `token` 的 Cookie 中（非 httpO
 - **进度取整**：统一由 `calculateProgress` 计算并向下取整，只有全部句子完成才是 100%（996/1000 为 99%）。
 - **已完成 (Finished)**：`sourceCount > 0` 且 **翻译进度 === 100%** 并且 **校对进度 === 100%**。
 - **进行中 (Active)**：翻译或校对进度任意一项未达到 100%（或项目句数为 0）。
+
+### 统计数据定时刷新 (`background.js`)
+- `refreshStatsAlarm` 每 30 分钟触发一次 `refreshUserStats()`。Service Worker 每次启动都会检查定时器，丢失时重新创建，已有的不重置计时。
+- 未登录时跳过。Token 被 401 拒绝后，在 `chrome.storage.session` 记录 `authRejected`（只记状态，不存 Token），重新登录或手动刷新成功前不再自动请求。
+- 刷新失败，或项目列表有分页未能读取时，保留上一次的 `workStats`。
 
 ### 维度 5：团队身份标准化 (`normalizeTeamRole`)
 官方团队身份映射为以下 5 种统一名称：
