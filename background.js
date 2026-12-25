@@ -3,7 +3,7 @@
  * Handles background statistics sync, message handling, and token management.
  */
 
-import { AuthError, AUTH_COOKIE_NAME, getAuthToken, getUserInfo, getUserProjects, getUserProjectsFirstPage, getTeamProjects, calculateWorkStats, getPlantationTeamMemberRole, normalizeTeamRole, getSingleProjectDetail, isPlantationProject, getProjectMembers, TEAM_PLANTATION_ID, buildFeishuRowsFromProjects, extractMangaName } from "./utils/moetranApi.js";
+import { AuthError, AUTH_COOKIE_NAME, getAuthToken, checkConnection, getUserInfo, getUserProjects, getUserProjectsFirstPage, getTeamProjects, calculateWorkStats, getPlantationTeamMemberRole, normalizeTeamRole, getSingleProjectDetail, isPlantationProject, getProjectMembers, TEAM_PLANTATION_ID, buildFeishuRowsFromProjects, extractMangaName } from "./utils/moetranApi.js";
 import { saveFeishuConfig, getFeishuConfig, getOrCreateFeishuSyncContext, batchUpsertMangasToFeishu } from "./utils/feishuSync.js";
 
 async function injectContentScriptToAllTabs() {
@@ -378,6 +378,17 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
           } else {
             sendResponse({ success: false, error: "无法获取该项目数据", userProfile: userProfile || null });
           }
+          break;
+        }
+
+        case "RUN_DIAGNOSTICS": {
+          const connection = await checkConnection();
+          const { workStats, lastSyncTime, userProfile } = await chrome.storage.local.get(["workStats", "lastSyncTime", "userProfile"]);
+          sendResponse({
+            success: true,
+            ...connection,
+            cache: workStats ? { totalProjects: workStats.totalProjects, userName: userProfile?.name || "", lastSyncTime: lastSyncTime || null } : null
+          });
           break;
         }
 

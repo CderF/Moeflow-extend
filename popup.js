@@ -511,45 +511,53 @@ function generateReportText(stats, userProfile) {
          `发送自：种植园尨译助手 🚀`;
 }
 
-function runDiagnosticSuite() {
-  const diagBox = document.getElementById("diagnostic-panel-box");
-  if (!diagBox) return;
-  
-  let output = diagBox.querySelector(".diag-output");
-  if (!output) {
-    output = document.createElement("div");
-    output.className = "diag-output";
-    output.style.marginTop = "10px";
-    output.style.fontSize = "11px";
-    output.style.color = "var(--sf-text-secondary)";
-    output.style.wordBreak = "break-all";
-    diagBox.appendChild(output);
+const DIAGNOSTIC_TEXT = {
+  login: {
+    "ok": ["diag-pass", "已登录"],
+    "signed-out": ["diag-fail", "未登录，请先在 moetran.com 登录"],
+    "expired": ["diag-fail", "登录已失效，请在 moetran.com 重新登录"],
+    "unknown": ["diag-info", "接口不可用，暂时无法确认"]
+  },
+  api: {
+    "ok": ["diag-pass", "正常"],
+    "skipped": ["diag-info", "未登录，没有检查"],
+    "http-error": ["diag-fail", "接口返回错误"],
+    "bad-response": ["diag-fail", "已收到响应，但内容异常，可能是网站维护或当前网络需要登录"],
+    "network-error": ["diag-fail", "网络错误，无法连接接口，请检查网络后重试"]
   }
-  
-  output.innerHTML = "正在运行诊断...<br>";
-  
-  if (typeof chrome !== "undefined" && chrome.runtime && chrome.runtime.id) {
-    chrome.runtime.sendMessage({ type: "GET_CACHED_STATS" }, (res) => {
-      if (chrome.runtime.lastError) {
-        output.innerHTML += `<span style="color:var(--sf-red)">错误: ${escapeHtml(chrome.runtime.lastError.message)}</span><br>`;
-        return;
-      }
-      if (res && res.stats) {
-        output.innerHTML += `<span style="color:var(--sf-green)">缓存状态: 正常 (${escapeHtml(res.stats.totalProjects)}个项目)</span><br>`;
-      } else {
-        output.innerHTML += `<span style="color:var(--sf-orange)">缓存状态: 无数据</span><br>`;
-      }
-      
-      if (res && res.userProfile) {
-        output.innerHTML += `<span style="color:var(--sf-green)">用户状态: 已获取 (${escapeHtml(res.userProfile.name)})</span><br>`;
-      } else {
-        output.innerHTML += `<span style="color:var(--sf-orange)">用户状态: 未获取</span><br>`;
-      }
-      
-      output.innerHTML += "诊断完成。";
-    });
-  } else {
-    output.innerHTML += `<span style="color:var(--sf-red)">扩展上下文失效，请刷新页面。</span><br>`;
-  }
-}
+};
 
+function runDiagnosticSuite() {
+  const output = document.getElementById("diagnostic-log-container");
+  const runBtn = document.getElementById("btn-run-diagnostic");
+  if (!output) return;
+  const line = (check, className, text) => `<div class="diag-item ${className}" data-check="${check}">${escapeHtml(text)}</div>`;
+
+  output.innerHTML = line("running", "diag-info", "正在运行诊断...");
+  if (typeof chrome === "undefined" || !chrome.runtime || !chrome.runtime.id) {
+    output.innerHTML = line("error", "diag-fail", "扩展上下文失效，请重新打开弹窗。");
+    return;
+  }
+
+  runBtn.disabled = true;
+  chrome.runtime.sendMessage({ type: "RUN_DIAGNOSTICS" }, (res) => {
+    runBtn.disabled = false;
+    if (chrome.runtime.lastError || !res || !res.success) {
+      const reason = chrome.runtime.lastError?.message || res?.error || "后台没有响应";
+      output.innerHTML = line("error", "diag-fail", `诊断失败: ${reason}`);
+      return;
+    }
+
+    const [loginClass, loginText] = DIAGNOSTIC_TEXT.login[res.login];
+    const [apiClass, apiText] = DIAGNOSTIC_TEXT.api[res.api];
+    const updatedAt = res.cache?.lastSyncTime ? new Date(res.cache.lastSyncTime).toLocaleString("zh-CN", { hour12: false }) : "未知";
+    output.innerHTML = [
+      line("login", loginClass, `登录状态: ${loginText}${res.userName ? ` (${res.userName})` : ""}`),
+      line("api", apiClass, `接口状态: ${apiText}${res.status ? ` (HTTP ${res.status})` : ""}`),
+      line("cache", "diag-info", res.cache
+        ? `缓存数据: ${res.cache.totalProjects} 个项目${res.cache.userName ? `，用户 ${res.cache.userName}` : ""}，上次更新 ${updatedAt}`
+        : "缓存数据: 无"),
+      line("done", "diag-info", "诊断完成")
+    ].join("");
+  });
+}

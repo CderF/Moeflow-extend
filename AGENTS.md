@@ -59,6 +59,10 @@ Moetran 网站把认证 Token 保存在名为 `token` 的 Cookie 中（非 httpO
 
 > ⚠️ **开发注意**：该 Cookie 未标记 `Secure`，Chrome 按 `http://moetran.com` 判断其权限。`host_permissions` 中的 `http://moetran.com/*` 不能删除，否则收不到 `chrome.cookies.onChanged` 事件，`chrome.cookies.getAll` 也会返回空。
 
+### Popup 诊断 (`RUN_DIAGNOSTICS`)
+- `checkConnection()` 每次实际请求一次 `/v1/user/info`，分别返回登录状态与接口状态；缓存状态单独显示并注明上次更新时间，不能用来判断登录是否有效。
+- 诊断结果不得包含 Token 或其他凭据。
+
 ---
 
 ## 3. 📊 数据统计引擎与计算规范 (`utils/moetranApi.js`)
