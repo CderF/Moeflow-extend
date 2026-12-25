@@ -151,6 +151,16 @@ test.describe('Moetran Helper Extension - Japanese Symbol Panel Shortcuts', () =
     });
   }
 
+  test('Unsaved changes are not active while the editor is still open', async () => {
+    await editSlot('※', 'Alt+Shift+9');
+    const input = await focusTestInput();
+    await page.keyboard.press('Alt+Shift+9');
+    await expect(input).toHaveValue('');
+    await page.keyboard.press('Alt+Shift+1');
+    await expect(input).toHaveValue('♥');
+    await page.locator('[data-act="cancel"]').click();
+  });
+
   test('Saved changes survive a later cancel', async () => {
     await editSlot('…', 'Alt+Shift+8');
     await page.locator('[data-act="save"]').click();

@@ -586,7 +586,7 @@ function initFloatingWidget() {
       jsymModalBox.classList.remove("mt-active");
       // Leaving the panel must also leave edit mode and cancel any in-flight
       // recording, otherwise the global keydown handler would keep capturing keys.
-      if (JSYM_EDIT_STATE.active) cancelJsymEdit();
+      if (JSYM_EDIT_STATE.active) closeJsymEditor();
     });
   }
 
@@ -594,11 +594,11 @@ function initFloatingWidget() {
   if (jsymEditBtn) {
     jsymEditBtn.addEventListener("click", () => {
       if (JSYM_EDIT_STATE.active) {
-        cancelJsymEdit();
+        closeJsymEditor();
         return;
       }
       JSYM_EDIT_STATE.active = true;
-      JSYM_EDIT_STATE.original = normalizeJsymShortcuts(jsymShortcuts);
+      JSYM_EDIT_STATE.draft = normalizeJsymShortcuts(jsymShortcuts);
       renderJsymPanelContent();
     });
   }
@@ -1592,8 +1592,8 @@ const JSYM_DEFAULT_SHORTCUTS = [
 ];
 
 let jsymShortcuts = null;      // current 5-slot config (normalized)
-// "original" is the config from before editing, restored unless the user saves
-const JSYM_EDIT_STATE = { active: false, picking: null, recording: null, original: null };
+// Edits go to "draft"; the active config only changes when the user saves
+const JSYM_EDIT_STATE = { active: false, picking: null, recording: null, draft: null };
 
 function isMacPlatform() {
   return /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent || "");
@@ -1731,7 +1731,7 @@ function renderJsymPanelContent() {
 }
 
 function buildJsymEditorHtml() {
-  const rows = jsymShortcuts.map((s, i) => {
+  const rows = JSYM_EDIT_STATE.draft.map((s, i) => {
     const recording = JSYM_EDIT_STATE.recording === i;
     const picking = JSYM_EDIT_STATE.picking === i;
     const comboText = comboLabel(s);
@@ -1783,7 +1783,7 @@ function handleJsymEditorClick(e) {
   const pickSym = e.target.closest(".mt-jsym-pick-sym");
   if (pickSym) {
     const slot = parseInt(pickSym.dataset.slot, 10);
-    jsymShortcuts[slot].symbol = pickSym.dataset.symbol;
+    JSYM_EDIT_STATE.draft[slot].symbol = pickSym.dataset.symbol;
     JSYM_EDIT_STATE.picking = null;
     renderJsymPanelContent();
     return;
@@ -1792,33 +1792,29 @@ function handleJsymEditorClick(e) {
     saveJsymShortcuts();
     return;
   }
-  if (e.target.closest("[data-act='cancel']")) cancelJsymEdit();
+  if (e.target.closest("[data-act='cancel']")) closeJsymEditor();
 }
 
 function closeJsymEditor() {
   JSYM_EDIT_STATE.active = false;
   JSYM_EDIT_STATE.picking = null;
   JSYM_EDIT_STATE.recording = null;
-  JSYM_EDIT_STATE.original = null;
+  JSYM_EDIT_STATE.draft = null;
   renderJsymPanelContent();
 }
 
-function cancelJsymEdit() {
-  jsymShortcuts = JSYM_EDIT_STATE.original;
-  closeJsymEditor();
-}
-
 function saveJsymShortcuts() {
+  const draft = JSYM_EDIT_STATE.draft;
   const seen = new Set();
-  for (let i = 0; i < jsymShortcuts.length; i++) {
-    const key = comboKey(jsymShortcuts[i]);
+  for (let i = 0; i < draft.length; i++) {
+    const key = comboKey(draft[i]);
     if (seen.has(key)) {
       showJsymHint(`第 ${i + 1} 个槽位的按键组合与其他槽位重复`);
       return;
     }
     seen.add(key);
   }
-  const payload = jsymShortcuts.map((s) => ({
+  const payload = draft.map((s) => ({
     symbol: s.symbol, alt: s.alt, ctrl: s.ctrl, meta: s.meta, shift: s.shift, code: s.code
   }));
   if (typeof chrome !== "undefined" && chrome.storage && chrome.storage.local) {
@@ -1826,11 +1822,13 @@ function saveJsymShortcuts() {
       showJsymHint("快捷键已保存");
     });
   }
+  jsymShortcuts = draft;
   closeJsymEditor();
 }
 
 function captureRecordedCombo(e) {
   const slot = JSYM_EDIT_STATE.recording;
+  const draft = JSYM_EDIT_STATE.draft;
   // A modifier key by itself is not a main key — let it pass through and keep
   // recording so the next keydown (Digit1 etc., with modifiers held) is the combo.
   if (e.key === "Alt" || e.key === "Shift" || e.key === "Control" || e.key === "Meta") {
@@ -1854,8 +1852,8 @@ function captureRecordedCombo(e) {
     return;
   }
   const combo = { alt: e.altKey, ctrl: e.ctrlKey, meta: e.metaKey, shift: e.shiftKey, code: e.code };
-  for (let i = 0; i < jsymShortcuts.length; i++) {
-    if (i !== slot && comboKey(jsymShortcuts[i]) === comboKey(combo)) {
+  for (let i = 0; i < draft.length; i++) {
+    if (i !== slot && comboKey(draft[i]) === comboKey(combo)) {
       e.preventDefault();
       e.stopPropagation();
       showJsymHint(`该组合已分配给第 ${i + 1} 个槽位`);
@@ -1864,7 +1862,7 @@ function captureRecordedCombo(e) {
   }
   e.preventDefault();
   e.stopPropagation();
-  jsymShortcuts[slot] = { ...jsymShortcuts[slot], ...combo };
+  draft[slot] = { ...draft[slot], ...combo };
   JSYM_EDIT_STATE.recording = null;
   renderJsymPanelContent();
 }
