@@ -198,6 +198,6 @@ Moeflow-extend/
 
 ## ✦ 隐私与开源许可证 (Privacy & License)
 
-- **隐私政策**：详见 [Privacy Policy.md](docs/Privacy%20Policy.md)。扩展仅在本地读取必须的登录凭证与统计接口，保护用户个人数据安全。
+- **隐私政策**：详见 [Privacy Policy.md](docs/Privacy%20Policy.md)。插件没有自己的服务器；其中说明了哪些数据保存在本地（飞书 App Secret 为明文）、会发送给哪些服务，以及如何清除。
 - **开源许可证**：本项目采用 [MIT License](LICENSE) 许可证。
 

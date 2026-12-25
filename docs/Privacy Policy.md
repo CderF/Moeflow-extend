@@ -1,103 +1,121 @@
-**Privacy Policy**
+# 隐私政策 · Privacy Policy
 
-This privacy policy applies to the 种植园尨译助手 app for web browsers, together with any related services operated by OuKaTsuki (collectively, the "Application"). OuKaTsuki is hereby referred to as the "Service Provider".
+生效日期 / Effective date: 2026-12-25
 
-**Information Collection and Use**
+[中文](#中文) · [English](#english)
 
-The Application collects information when you download and use it. This information may include information such as
+## 中文
 
-*   Your device's Internet Protocol address
-*   The pages of the Application that you visit, the time and date of your visit, the time spent on those pages
-*   The time spent on the Application
-*   your operating system you use
+本政策适用于浏览器扩展「种植园尨译助手」（以下简称「插件」），由 OuKaTsuki 开发和维护。
 
-**Cookies and tracking technologies**
+**概要**：插件没有自己的服务器，开发者不会收到你的任何数据。插件不含统计、广告或跟踪代码。数据只保存在你的浏览器中，或在下文列出的情况下发送给对应的服务。
 
-The Application or its third-party SDKs may use cookies, SDKs, pixels, and similar technologies to support functionality, analytics, or service delivery. Where required by applicable law, the Service Provider will obtain consent before using non-essential tracking technologies.
+### 保存在你浏览器中的数据
 
-**Your Rights**
+| 数据 | 用途 | 保存方式 |
+| --- | --- | --- |
+| 尨译登录 Token | 以你的身份读取尨译数据 | 保存在 moetran.com 网站自己的 Cookie 中。插件每次使用时读取，不另外保存副本 |
+| 用户资料（用户名、头像、团队身份） | 在弹窗中显示 | 浏览器本地存储 |
+| 统计缓存（项目名称、句数、进度、更新时间） | 打开弹窗时立即显示 | 浏览器本地存储 |
+| 飞书配置（App ID、App Secret、App Token、Table ID） | 连接你的飞书多维表格 | 浏览器本地存储，**明文** |
+| 飞书临时访问令牌 | 避免每次同步都重新获取 | 浏览器本地存储，明文，通常约 2 小时后失效 |
+| 界面设置（主题、窗口位置、符号快捷键） | 记住你的偏好 | 浏览器本地存储 |
+| 标签页当前打开的项目 | 判断你是否离开了项目 | 浏览器会话存储，关闭浏览器后清除 |
 
-You may request access to, correction of, or deletion of your personal data held by the Service Provider. To exercise these rights, or to withdraw consent where processing is based on consent, contact the Service Provider at fxw13009362185@outlook.com.
+> **注意**：飞书 App Secret 没有加密。能够使用你的电脑或浏览器配置文件的人和程序，都可能读取它。请只为应用授予必要的权限；如果怀疑泄露，请在飞书开放平台重置 App Secret。
 
-**Your California privacy rights (CCPA/CPRA)**
+### 插件会访问的外部服务
 
-If you are a California resident, you have the right to know what personal information is collected, the right to delete personal information, the right to opt out of the sale or sharing of personal information, and the right to non-discrimination for exercising these rights. To exercise your CCPA/CPRA rights, contact the Service Provider at fxw13009362185@outlook.com.
+| 服务 | 何时访问 | 发送的内容 |
+| --- | --- | --- |
+| 尨译（`api.moetran.com`） | 打开尨译页面、刷新或查看统计、同步飞书时，以及浏览器运行期间的定时刷新 | 登录 Token，以及要查询的项目、文件或团队 ID |
+| 尨译图片服务（`m-t.pics`） | 显示头像时 | 头像地址 |
+| 飞书（`open.feishu.cn`） | 填写飞书配置后进行同步时 | App ID 和 App Secret；漫画名、最新话数、当前话数、状态，以及图源和参与人员的名称 |
+| MOJi 辞書（`mojidict.com`） | 你使用日中 / 中日查询时 | 查询词 |
+| Weblio（`weblio.jp`） | 你使用日日查询时 | 查询词 |
+| 萌娘百科（`moegirl.org.cn`） | 你查询萌娘百科时 | 查询词 |
+| Pixiv 百科（`dic.pixiv.net`） | 你查询 Pixiv 百科时 | 查询词 |
 
-The Service Provider may use the information you provide to send important information, required notices, and, where permitted by law, marketing communications.
+- 与访问普通网页一样，这些服务会看到你的 IP 地址和浏览器信息。它们如何处理数据，以各自的隐私政策为准。
+- 百科结果中的图片直接从对应网站加载。
+- 写入飞书的内容包括其他项目成员的名称。能够访问该表格的人都可以看到。
 
-For a better experience while using the Application, the Service Provider may require you to provide certain personally identifiable information. The information the Service Provider requests will be retained and used as described in this privacy policy.
+### 何时会同步到飞书
 
-**Third Party Access**
+没有填写 App ID 和 App Secret 时，插件不会向飞书发送任何数据。填写后：
 
-Only aggregated, anonymized data is periodically transmitted to external services to aid the Service Provider in improving the Application and their service. The Service Provider may share your information with third parties in the ways that are described in this privacy statement.
+- **自动同步**：当标签页离开一个属于种植园汉化组的项目时，插件会同步该项目所属漫画的进度。离开包括关闭标签页、打开另一个项目，或前往其他页面。同步前不会再次询问。
+- **手动同步**：你点击网页中的「同步飞书」，或弹窗中的同步按钮时。
 
-**International Data Transfers**
+要停止自动同步，请清除飞书配置。
 
-The Service Provider or its third-party service providers may transfer personal data to countries outside your country of residence, including outside the European Economic Area (EEA). Where applicable law requires safeguards for international transfers, the Service Provider will use appropriate mechanisms.
+### 如何清除数据
 
-*   Standard Contractual Clauses (SCCs) approved by the European Commission
-*   Adequacy decisions or other legally recognized transfer mechanisms
-*   Your consent, where required and legally permitted
+- **飞书配置和临时令牌**：打开插件弹窗，在「飞书多维表格同步配置」中点击「清除」。
+- **用户资料和统计缓存**：在 moetran.com 退出登录，插件会自动清除。
+- **全部本地数据**：在浏览器中移除插件。
+- **已写入飞书的数据**：清除本地数据不会影响飞书表格，请在飞书中删除。
 
-Data protection laws in other countries may differ from those in your jurisdiction. Where required by law, the Service Provider will apply appropriate safeguards and obtain any consent required for the transfer.
+### 政策变更与联系方式
 
-Please note that the Application utilizes third-party services that have their own Privacy Policy about handling data. Below are the links to the Privacy Policy of the third-party service providers used by the Application:
+政策更新后会在本页面发布，并修改生效日期。历史版本可在本项目的 Git 提交记录中查看。
 
-*   [Google Play Services](https://www.google.com/policies/privacy/)
+如有疑问，请联系 fxw13009362185@outlook.com。
 
-The Service Provider may disclose User Provided and Automatically Collected Information:
+## English
 
-*   as required by law, such as to comply with a subpoena, or similar legal process;
-*   when they believe in good faith that disclosure is necessary to protect their rights, protect your safety or the safety of others, investigate fraud, or respond to a government request;
-*   with their trusted services providers who work on their behalf, do not have an independent use of the information the Service Provider discloses to them, and have agreed to adhere to the rules set forth in this privacy statement.
+This policy applies to the browser extension 种植园尨译助手 (the "Extension"), developed and maintained by OuKaTsuki.
 
-**Opt-Out Rights**
+**Summary**: The Extension has no server of its own, and the developer does not receive any of your data. It contains no analytics, advertising or tracking code. Data stays in your browser or is sent to the services listed below in the situations described.
 
-You can stop further collection of information from your device by ceasing to use the website. Ceasing to use will stop the website from collecting data from your device, but it does not automatically delete information that has already been transmitted to the Service Provider or to third parties.
+### Data stored in your browser
 
-To request deletion of your personal data, to withdraw consent, or to exercise any of your rights, contact the Service Provider at fxw13009362185@outlook.com.
+| Data | Purpose | How it is stored |
+| --- | --- | --- |
+| Moetran login token | Reading Moetran data on your behalf | In moetran.com's own cookie. The Extension reads it when needed and keeps no copy |
+| User profile (name, avatar, team role) | Shown in the popup | Browser local storage |
+| Cached statistics (project names, sentence counts, progress, update time) | Shown as soon as the popup opens | Browser local storage |
+| Feishu settings (App ID, App Secret, App Token, Table ID) | Connecting to your Feishu Bitable | Browser local storage, **in plain text** |
+| Temporary Feishu access token | Avoids requesting a new one for every sync | Browser local storage, in plain text; usually expires after about 2 hours |
+| Interface settings (theme, window positions, symbol shortcuts) | Remembering your preferences | Browser local storage |
+| The project open in each tab | Detecting when you leave a project | Browser session storage, cleared when the browser closes |
 
-**Data Retention Policy**
+> **Note**: The Feishu App Secret is not encrypted. People and programs with access to your computer or browser profile may be able to read it. Give the Feishu app only the permissions it needs, and reset the App Secret in the Feishu developer console if you think it has leaked.
 
-The Service Provider retains personal data based on its necessity for the stated purposes:
+### External services
 
-*   User Provided Data: Retained for the duration of your use of the Application plus 12 months thereafter, unless longer retention is required by law
-*   Automatically Collected Data: Retained for up to 24 months from collection, unless longer retention is required for legal compliance
-*   Aggregated and Anonymized Data: Retained indefinitely as it no longer identifies you
-*   Data required for legal compliance: Retained as long as required by applicable law
+| Service | When it is contacted | What is sent |
+| --- | --- | --- |
+| Moetran (`api.moetran.com`) | When you open a Moetran page, refresh or view statistics, or sync to Feishu, and on a schedule while the browser is running | The login token and the IDs of the projects, files or teams being read |
+| Moetran images (`m-t.pics`) | When an avatar is shown | The avatar address |
+| Feishu (`open.feishu.cn`) | When syncing, after you have entered Feishu settings | App ID and App Secret; manga title, latest and current chapter, status, and the names of the image provider and participants |
+| MOJi (`mojidict.com`) | When you look up Japanese–Chinese words | The search term |
+| Weblio (`weblio.jp`) | When you look up Japanese definitions | The search term |
+| Moegirlpedia (`moegirl.org.cn`) | When you search Moegirlpedia | The search term |
+| Pixiv Encyclopedia (`dic.pixiv.net`) | When you search the Pixiv Encyclopedia | The search term |
 
-You may request deletion of your personal data, subject to any legal obligation to retain it. If you want the Service Provider to delete User Provided Data submitted through the Application, please contact them at fxw13009362185@outlook.com. Please note that some User Provided Data may be required for the Application to function properly.
+- As with any website, these services can see your IP address and browser information. Their own privacy policies apply.
+- Images in encyclopedia results are loaded directly from the respective site.
+- Data written to Feishu includes the names of other project members and is visible to anyone with access to the table.
 
-**Children**
+### When data is synced to Feishu
 
-The Application is not intended for children under 16 years of age, or such higher age as required by applicable law. The Service Provider does not knowingly solicit data from children or market the Application to them.
+Nothing is sent to Feishu until you enter an App ID and App Secret. After that:
 
-Where parental or guardian consent is required under applicable law, the Application is not intended for use without that consent. The Service Provider does not knowingly collect personally identifiable information from children under 16 years of age in violation of applicable law. In the event the Service Provider discovers that a child has provided personal information, the Service Provider will immediately delete this from their servers. If you are a parent or guardian and you are aware that your child has provided the Service Provider with personal information, please contact the Service Provider (fxw13009362185@outlook.com) so that they will be able to take the necessary actions.
+- **Automatic sync**: When a tab leaves a project that belongs to the 种植园汉化组 team, the Extension syncs the progress of that project's manga. Leaving means closing the tab, opening another project or going to another page. You are not asked again before each sync.
+- **Manual sync**: When you click 同步飞书 on the page or a sync button in the popup.
 
-**Security**
+To stop automatic sync, clear the Feishu settings.
 
-The Service Provider is concerned about safeguarding the confidentiality of your information. The Service Provider provides physical, electronic, and procedural safeguards to protect information the Service Provider processes and maintains.
+### How to delete data
 
-**Data Breach Notification**
+- **Feishu settings and temporary token**: Open the popup and click 清除 under 飞书多维表格同步配置.
+- **User profile and cached statistics**: Sign out of moetran.com; the Extension then deletes them.
+- **All local data**: Remove the Extension from your browser.
+- **Data already written to Feishu**: Deleting local data does not affect the Feishu table. Delete it in Feishu.
 
-If a data breach occurs that affects your personal data, the Service Provider will notify you in accordance with applicable legal requirements, including, where required, providing information about the nature of the breach and the steps being taken to address it.
+### Changes and contact
 
-**Changes**
+Updates are published on this page with a new effective date. Earlier versions are available in the project's Git history.
 
-The Service Provider may update this Privacy Policy from time to time. The Service Provider will notify you of material changes by posting the updated Privacy Policy with an effective date. Where required by law, the Service Provider will seek your consent to material changes before they take effect.
-
-Previous versions of this Privacy Policy will be maintained and made available upon request by contacting the Service Provider at fxw13009362185@outlook.com.
-
-This privacy policy is effective as of 2026-07-25
-
-**Your Consent**
-
-Where processing is based on consent, you provide that consent by affirmatively opting in to the relevant feature or action. You may withdraw consent at any time without affecting processing carried out before withdrawal. Processing based on other lawful bases is carried out as described above.
-
-**Contact Us**
-
-If you have any questions regarding privacy while using the Application, or have questions about the practices, please contact the Service Provider via email at fxw13009362185@outlook.com.
-
-* * *
-
-<span>This privacy policy page was generated by</span> [App Privacy Policy Generator](https://app-privacy-policy-generator.nisrulz.com/)
+Questions: fxw13009362185@outlook.com
