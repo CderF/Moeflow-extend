@@ -329,6 +329,7 @@ export async function getUserProjects(page = 1, limit = 100, word = "") {
         }
       } catch (e) {
         console.warn(`[MoetranAPI] Page ${p} fetch warning:`, e);
+        allProjects.incomplete = true;
         break;
       }
     }
