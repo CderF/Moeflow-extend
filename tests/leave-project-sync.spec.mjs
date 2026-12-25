@@ -161,6 +161,66 @@ test.describe('Moetran Helper Extension - Sync On Leaving A Project', () => {
     await expectWritten(['manga-A']);
   });
 
+  test.describe('After a failed lookup', () => {
+    const tracked = () => worker.evaluate(async () => Object.values((await chrome.storage.session.get('openProjects')).openProjects || {}));
+    const setFilesFail = (fail) => worker.evaluate((f) => { self.filesFail = f; }, fail);
+    const lookups = () => worker.evaluate(() => self.asked.filter((p) => p.startsWith('/v1/files/')).length);
+    // Open a translator page of project B in a tab that shows no project
+    const openFailing = async () => {
+      await page.goto('about:blank');
+      await expectWritten(['manga-A']);
+      await setFilesFail(true);
+      await page.goto(`https://moetran.com${translatorUrl('b')}`);
+      await expect.poll(lookups).toBeGreaterThan(0);
+      await new Promise((r) => setTimeout(r, 500));
+      expect(await tracked()).toEqual([]);
+    };
+
+    test('Reloading records the project', async () => {
+      await openFailing();
+      await setFilesFail(false);
+      await page.reload();
+      await expect.poll(tracked).toEqual([PROJECT_B]);
+      await page.close();
+      await expectWritten(['manga-A', 'manga-B']);
+    });
+
+    test('Opening the stats records the project', async () => {
+      await openFailing();
+      await setFilesFail(false);
+      await page.locator('#mt-floating-trigger-btn').click();
+      await page.locator('#mt-action-stats').click();
+      await expect.poll(tracked).toEqual([PROJECT_B]);
+      await page.close();
+      await expectWritten(['manga-A', 'manga-B']);
+    });
+
+    test('Closing the page looks the project up again', async () => {
+      await openFailing();
+      await setFilesFail(false);
+      await page.close();
+      await expectWritten(['manga-A', 'manga-B']);
+      expect(await tracked()).toEqual([]);
+    });
+
+    test('Moving on from an unidentified page of another project syncs both', async () => {
+      await setFilesFail(true);
+      await go(translatorUrl('b'));
+      await expectWritten([]);
+      await setFilesFail(false);
+      await page.close();
+      await expectWritten(['manga-A', 'manga-B']);
+    });
+
+    test('Nothing is synced while the lookup keeps failing', async () => {
+      await openFailing();
+      await page.reload();
+      await page.close();
+      await expectWritten(['manga-A']);
+      expect(await worker.evaluate(async () => (await chrome.storage.session.get('unresolvedTabs')).unresolvedTabs)).toEqual({});
+    });
+  });
+
   test('Stats and manual sync work on a translator page', async () => {
     await page.goto(`https://moetran.com${translatorUrl('c')}`);
     await page.locator('#mt-floating-trigger-btn').click();

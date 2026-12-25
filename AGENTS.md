@@ -197,7 +197,7 @@ Moetran 网站把认证 Token 保存在名为 `token` 的 Cookie 中（非 httpO
 
 关键约束：
 - **串行队列 (`feishuSyncQueue`)**：所有飞书同步任务通过 `enqueueFeishuSync` 排队，防止并发写入造成空行重复或记录碰撞。
-- **离开项目时自动同步 (`trackTabProject`)**：`background.js` 用 `chrome.tabs.onUpdated` / `onRemoved` 判断标签页是否离开项目，每次离开只同步一次；切换标签页、刷新页面、进入同一项目的图片翻译页都不算离开；直接打开的翻译页同样会被记录。不要改回页面事件：Service Worker 休眠时，关闭中的页面发出的消息会丢失。
+- **离开项目时自动同步 (`trackTabProject`)**：`background.js` 用 `chrome.tabs.onUpdated` / `onRemoved` 判断标签页是否离开项目，每次离开只同步一次；切换标签页、刷新页面、进入同一项目的图片翻译页都不算离开；直接打开的翻译页同样会被记录。翻译页识别失败时记入 `unresolvedTabs`，在刷新页面、查看统计、手动同步或离开该页时重新查询。不要改回页面事件：Service Worker 休眠时，关闭中的页面发出的消息会丢失。
 - **30 秒团队项目缓存 (`_teamProjCache`)**：`getCachedTeamProjects()` 在 Service Worker 生命周期内最多每 30 秒真实请求一次 Moetran API。
 - **60 秒飞书记录快照缓存**：`feishuSync.js` 内部对 Bitable 全量记录建立内存快照，避免每次同步都全量拉取表格数据。
 
