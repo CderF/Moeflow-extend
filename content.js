@@ -586,23 +586,19 @@ function initFloatingWidget() {
       jsymModalBox.classList.remove("mt-active");
       // Leaving the panel must also leave edit mode and cancel any in-flight
       // recording, otherwise the global keydown handler would keep capturing keys.
-      if (JSYM_EDIT_STATE.active || JSYM_EDIT_STATE.recording != null) {
-        JSYM_EDIT_STATE.active = false;
-        JSYM_EDIT_STATE.picking = null;
-        JSYM_EDIT_STATE.recording = null;
-        renderJsymPanelContent();
-      }
+      if (JSYM_EDIT_STATE.active) cancelJsymEdit();
     });
   }
 
   // Toggle the customize-shortcuts editor inside the panel
   if (jsymEditBtn) {
     jsymEditBtn.addEventListener("click", () => {
-      JSYM_EDIT_STATE.active = !JSYM_EDIT_STATE.active;
-      if (!JSYM_EDIT_STATE.active) {
-        JSYM_EDIT_STATE.picking = null;
-        JSYM_EDIT_STATE.recording = null;
+      if (JSYM_EDIT_STATE.active) {
+        cancelJsymEdit();
+        return;
       }
+      JSYM_EDIT_STATE.active = true;
+      JSYM_EDIT_STATE.original = normalizeJsymShortcuts(jsymShortcuts);
       renderJsymPanelContent();
     });
   }
@@ -1554,19 +1550,18 @@ function insertSymbol(sym) {
     return;
   }
 
-  if (el.isContentEditable) {
-    // Rich text / contentEditable — use execCommand for reliable cursor insertion
-    document.execCommand("insertText", false, sym);
-  } else {
-    // Standard input / textarea
+  // execCommand keeps the browser's undo history and fires a native input event
+  const inserted = document.execCommand("insertText", false, sym);
+  if (el.isContentEditable) return;
+
+  if (!inserted) {
     const start = el.selectionStart ?? el.value.length;
     const end = el.selectionEnd ?? el.value.length;
     el.value = el.value.slice(0, start) + sym + el.value.slice(end);
     el.selectionStart = el.selectionEnd = start + sym.length;
-    // Fire both input & change so framework-controlled inputs (React/Vue) react
     el.dispatchEvent(new Event("input", { bubbles: true }));
-    el.dispatchEvent(new Event("change", { bubbles: true }));
   }
+  el.dispatchEvent(new Event("change", { bubbles: true }));
 }
 
 /**
@@ -1597,7 +1592,8 @@ const JSYM_DEFAULT_SHORTCUTS = [
 ];
 
 let jsymShortcuts = null;      // current 5-slot config (normalized)
-const JSYM_EDIT_STATE = { active: false, picking: null, recording: null };
+// "original" is the config from before editing, restored unless the user saves
+const JSYM_EDIT_STATE = { active: false, picking: null, recording: null, original: null };
 
 function isMacPlatform() {
   return /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent || "");
@@ -1796,12 +1792,20 @@ function handleJsymEditorClick(e) {
     saveJsymShortcuts();
     return;
   }
-  if (e.target.closest("[data-act='cancel']")) {
-    JSYM_EDIT_STATE.active = false;
-    JSYM_EDIT_STATE.picking = null;
-    JSYM_EDIT_STATE.recording = null;
-    renderJsymPanelContent();
-  }
+  if (e.target.closest("[data-act='cancel']")) cancelJsymEdit();
+}
+
+function closeJsymEditor() {
+  JSYM_EDIT_STATE.active = false;
+  JSYM_EDIT_STATE.picking = null;
+  JSYM_EDIT_STATE.recording = null;
+  JSYM_EDIT_STATE.original = null;
+  renderJsymPanelContent();
+}
+
+function cancelJsymEdit() {
+  jsymShortcuts = JSYM_EDIT_STATE.original;
+  closeJsymEditor();
 }
 
 function saveJsymShortcuts() {
@@ -1822,10 +1826,7 @@ function saveJsymShortcuts() {
       showJsymHint("快捷键已保存");
     });
   }
-  JSYM_EDIT_STATE.active = false;
-  JSYM_EDIT_STATE.picking = null;
-  JSYM_EDIT_STATE.recording = null;
-  renderJsymPanelContent();
+  closeJsymEditor();
 }
 
 function captureRecordedCombo(e) {

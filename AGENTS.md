@@ -119,7 +119,7 @@ Moetran 网站把认证 Token 保存在名为 `token` 的 Cookie 中（非 httpO
 ### 日文常用符号快捷输入面板 (`mt-action-jsym`)
 1. **输入框焦点感知与光标插入 (`insertSymbol`)**：
    - 监听点击符号按钮事件，判断当前焦点元素 `document.activeElement` 是否为 `<input>`、`<textarea>` 或 `contentEditable` 富文本。
-   - 自动在当前选区/光标处插入目标符号，并触发 `input` 与 `change` 事件（兼容 React / Vue 数据绑定模型）。
+   - 用 `execCommand("insertText")` 在当前选区/光标处插入目标符号，保留浏览器的撤销记录，并触发 `input` 与 `change` 事件（兼容 React / Vue 数据绑定模型）。不要直接改写 `value`，否则无法撤销。
    - 若未聚焦任何文本输入框，显示 `showJsymHint` 极简防呆提示。
 2. **独立拖拽与记忆**：
    - 符号面板 Header 支持 Pointer Events 拖拽，位置持久化存至 `chrome.storage.local` (`mt-jsym-pos`)。
