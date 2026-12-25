@@ -198,5 +198,5 @@ Moeflow-extend/
 
 ## ✦ Privacy & License
 
-- **Privacy policy**: See [Privacy Policy.md](docs/Privacy%20Policy.md). The extension only reads the login credentials and statistics endpoints it needs, locally, to keep your personal data safe.
+- **Privacy policy**: See [Privacy Policy.md](docs/Privacy%20Policy.md). The extension has no server of its own; the policy explains what is stored locally (the Feishu App Secret in plain text), which services data is sent to, and how to delete it.
 - **License**: This project is licensed under the [MIT License](LICENSE).

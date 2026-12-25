@@ -20,7 +20,9 @@
 | 飞书配置（App ID、App Secret、App Token、Table ID） | 连接你的飞书多维表格 | 浏览器本地存储，**明文** |
 | 飞书临时访问令牌 | 避免每次同步都重新获取 | 浏览器本地存储，明文，通常约 2 小时后失效 |
 | 界面设置（主题、窗口位置、符号快捷键） | 记住你的偏好 | 浏览器本地存储 |
-| 标签页当前打开的项目 | 判断你是否离开了项目 | 浏览器会话存储，关闭浏览器后清除 |
+| 标签页当前打开的项目，以及暂时无法识别所属项目的翻译页地址 | 判断你是否离开了项目 | 浏览器会话存储，关闭浏览器后清除 |
+| 翻译目标与所属项目的对应关系（仅 ID） | 识别翻译页属于哪个项目，避免重复查询 | 浏览器会话存储，关闭浏览器后清除 |
+| 登录是否已被尨译拒绝的标记（不含 Token） | 登录失效后停止定时刷新 | 浏览器会话存储，关闭浏览器后清除 |
 
 > **注意**：飞书 App Secret 没有加密。能够使用你的电脑或浏览器配置文件的人和程序，都可能读取它。请只为应用授予必要的权限；如果怀疑泄露，请在飞书开放平台重置 App Secret。
 
@@ -33,11 +35,12 @@
 | 飞书（`open.feishu.cn`） | 填写飞书配置后进行同步时 | App ID 和 App Secret；漫画名、最新话数、当前话数、状态，以及图源和参与人员的名称 |
 | MOJi 辞書（`mojidict.com`） | 你使用日中 / 中日查询时 | 查询词 |
 | Weblio（`weblio.jp`） | 你使用日日查询时 | 查询词 |
+| 维基媒体（`wikimedia.org`、`wikipedia.org`） | Weblio 词条含有存放在这些网站的图片时 | 图片地址 |
 | 萌娘百科（`moegirl.org.cn`） | 你查询萌娘百科时 | 查询词 |
 | Pixiv 百科（`dic.pixiv.net`） | 你查询 Pixiv 百科时 | 查询词 |
 
 - 与访问普通网页一样，这些服务会看到你的 IP 地址和浏览器信息。它们如何处理数据，以各自的隐私政策为准。
-- 百科结果中的图片直接从对应网站加载。
+- 辞書和百科结果中的图片由你的浏览器直接加载。Weblio 词条的图片只会来自 `weblio.jp`、`wikimedia.org` 或 `wikipedia.org`；百科图片来自对应网站在词条页中指定的地址。
 - 写入飞书的内容包括其他项目成员的名称。能够访问该表格的人都可以看到。
 
 ### 何时会同步到飞书
@@ -78,7 +81,9 @@ This policy applies to the browser extension 种植园尨译助手 (the "Extensi
 | Feishu settings (App ID, App Secret, App Token, Table ID) | Connecting to your Feishu Bitable | Browser local storage, **in plain text** |
 | Temporary Feishu access token | Avoids requesting a new one for every sync | Browser local storage, in plain text; usually expires after about 2 hours |
 | Interface settings (theme, window positions, symbol shortcuts) | Remembering your preferences | Browser local storage |
-| The project open in each tab | Detecting when you leave a project | Browser session storage, cleared when the browser closes |
+| The project open in each tab, and the address of translator pages whose project could not be identified yet | Detecting when you leave a project | Browser session storage, cleared when the browser closes |
+| Which project each translation target belongs to (IDs only) | Identifying the project of a translator page without repeated requests | Browser session storage, cleared when the browser closes |
+| Whether Moetran has rejected the current login (does not contain the token) | Stopping scheduled refreshes once the login is no longer valid | Browser session storage, cleared when the browser closes |
 
 > **Note**: The Feishu App Secret is not encrypted. People and programs with access to your computer or browser profile may be able to read it. Give the Feishu app only the permissions it needs, and reset the App Secret in the Feishu developer console if you think it has leaked.
 
@@ -91,11 +96,12 @@ This policy applies to the browser extension 种植园尨译助手 (the "Extensi
 | Feishu (`open.feishu.cn`) | When syncing, after you have entered Feishu settings | App ID and App Secret; manga title, latest and current chapter, status, and the names of the image provider and participants |
 | MOJi (`mojidict.com`) | When you look up Japanese–Chinese words | The search term |
 | Weblio (`weblio.jp`) | When you look up Japanese definitions | The search term |
+| Wikimedia (`wikimedia.org`, `wikipedia.org`) | When a Weblio entry contains images hosted there | The image address |
 | Moegirlpedia (`moegirl.org.cn`) | When you search Moegirlpedia | The search term |
 | Pixiv Encyclopedia (`dic.pixiv.net`) | When you search the Pixiv Encyclopedia | The search term |
 
 - As with any website, these services can see your IP address and browser information. Their own privacy policies apply.
-- Images in encyclopedia results are loaded directly from the respective site.
+- Images in dictionary and encyclopedia results are loaded directly by your browser. Images in Weblio entries only come from `weblio.jp`, `wikimedia.org` or `wikipedia.org`; encyclopedia images come from the address the respective site gives on its entry page.
 - Data written to Feishu includes the names of other project members and is visible to anyone with access to the table.
 
 ### When data is synced to Feishu
