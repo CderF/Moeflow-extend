@@ -34,6 +34,7 @@ Moeflow-extend/
 │   └── icon-white.png        # 深色模式图标
 ├── tests/
 │   ├── progress-check.mjs    # 进度取整与完成状态单元测试
+│   ├── lookup.spec.mjs       # 辞書与梗百科的超时、未找到与快速切换 E2E 测试
 │   ├── theme.spec.mjs        # Playwright E2E 自动化测试用例
 │   ├── feishu-rows-check.mjs # 飞书行构建业务逻辑单元测试 (话数选取、状态判定、批量字段适配)
 │   └── feishu-sync-check.mjs # 飞书写入流程测试 (读取失败中止、写入失败重试、不产生重复行)
@@ -107,14 +108,19 @@ Moetran 网站把认证 Token 保存在名为 `token` 的 Cookie 中（非 httpO
 
 ### 梗百科助手 (萌娘百科 + Pixiv百科)
 1. **萌娘百科 (Moegirl Wiki)**：
-   - 接口 1: `GET https://zh.moegirl.org.cn/api.php?action=query&list=search&srsearch={query}&format=json&utf8=1` (检索相关词条列表)
-   - 接口 2: `GET https://zh.moegirl.org.cn/api.php?action=query&prop=extracts|pageimages&exintro=1&explaintext=1&piprop=original&titles={title}&format=json&utf8=1` (提取词条导言摘要与首图)
+   - Service Worker 后台请求 `https://zh.moegirl.org.cn/index.php?search={query}`，完全匹配时会跳转到词条页，从中提取标题、摘要与首图
+   - 停留在搜索页（`wgCanonicalSpecialPageName` 为 `Search`）表示没有该词条
 2. **ピクシブ百科事典 (Pixiv Dic)**：
-   - Service Worker 后台请求 `https://dic.pixiv.net/a/{query}` / `https://dic.pixiv.net/search?query={query}`
+   - Service Worker 后台请求 `https://dic.pixiv.net/a/{query}`；词条不存在时提供 `https://dic.pixiv.net/search?query={query}` 链接
    - `content.js` 使用 `DOMParser` 解析 DOM，清洗广告与无用元素，渲染文章标题、导言摘要、精选主图与“在 Pixiv 百科查看原网页 ↗”外链按钮。
 3. **窗口拖拽、记忆与选中文本联动**：
    - 梗百科窗口可通过 Header 拖拽，位置持久化至 `chrome.storage.local` (`mt-mwiki-pos`)。
    - 选中文本时点击胶囊按钮，可自动填充选中的网络梗/词条文本并触发快速查询。
+
+### 辞書与梗百科的查询约定
+- **超时**：每次查询（含 MOJi 的多次请求）共用 `LOOKUP_TIMEOUT`（12 秒）。萌娘百科正常响应可达 5~6 秒，不要设得过短。
+- **未找到与失败分开**：Weblio / Pixiv 的 404、萌娘百科的搜索页、MOJi 的空列表显示「未找到」；超时、限流 (429)、其他 HTTP 错误和断网显示原因与「重试」按钮。
+- **只显示最后一次查询**：回调先比对 `latestJdictLookup` / `latestMwikiLookup`，过期的结果直接丢弃。
 
 ### 日文常用符号快捷输入面板 (`mt-action-jsym`)
 1. **输入框焦点感知与光标插入 (`insertSymbol`)**：
