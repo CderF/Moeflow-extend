@@ -91,17 +91,20 @@ async function fetchWithAuth(endpoint, options = {}) {
 
 /**
  * Send one real request and report login and API state separately.
- * login: "ok" | "signed-out" | "expired" | "unknown"; api: "ok" | "skipped" | "http-error" | "network-error"
+ * login: "ok" | "signed-out" | "expired" | "unknown"; api: "ok" | "skipped" | "http-error" | "bad-response" | "network-error"
  */
 export async function checkConnection() {
   if (!(await getAuthToken())) return { login: "signed-out", api: "skipped" };
   try {
     const res = await fetchWithAuth("/v1/user/info");
+    if (!res || typeof res !== "object") return { login: "unknown", api: "bad-response" };
     const user = res.data?.user || res.data || res.user || res;
     return { login: "ok", api: "ok", userName: user.name || user.username || user.nickname || "" };
   } catch (err) {
     if (err instanceof AuthError) return { login: "expired", api: "ok" };
     if (err.status) return { login: "unknown", api: "http-error", status: err.status };
+    // The server answered, but not with JSON (maintenance page, Wi-Fi sign-in page)
+    if (err instanceof SyntaxError) return { login: "unknown", api: "bad-response" };
     return { login: "unknown", api: "network-error" };
   }
 }

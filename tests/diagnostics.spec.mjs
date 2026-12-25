@@ -24,6 +24,8 @@ test.describe('Moetran Helper Extension - Diagnostics', () => {
         self.requests++;
         if (self.answer === 'offline') throw new TypeError('Failed to fetch');
         if (self.answer === 401 || self.answer === 500) return new Response('{}', { status: self.answer });
+        if (self.answer === 'html') return new Response('<html><body>Maintenance</body></html>', { headers: { 'content-type': 'text/html' } });
+        if (self.answer === 'null') return new Response('null');
         return new Response(JSON.stringify({ id: '1', name: 'live-user' }));
       };
     });
@@ -97,6 +99,17 @@ test.describe('Moetran Helper Extension - Diagnostics', () => {
     await expect(api).toContainText('网络错误');
     await expect(cache).toContainText('7 个项目');
   });
+
+  for (const answer of ['html', 'null']) {
+    test(`Unexpected content with status 200: ${answer}`, async () => {
+      const { login, api } = await diagnose({ signedIn: true, answer });
+      await expect(login).toHaveClass(/diag-info/);
+      await expect(login).toContainText('无法确认');
+      await expect(api).toHaveClass(/diag-fail/);
+      await expect(api).toContainText('内容异常');
+      await expect(api).not.toContainText('网络错误');
+    });
+  }
 
   test('Server error', async () => {
     const { login, api } = await diagnose({ signedIn: true, answer: 500 });

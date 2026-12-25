@@ -522,6 +522,7 @@ const DIAGNOSTIC_TEXT = {
     "ok": ["diag-pass", "正常"],
     "skipped": ["diag-info", "未登录，没有检查"],
     "http-error": ["diag-fail", "接口返回错误"],
+    "bad-response": ["diag-fail", "已收到响应，但内容异常，可能是网站维护或当前网络需要登录"],
     "network-error": ["diag-fail", "网络错误，无法连接接口，请检查网络后重试"]
   }
 };
