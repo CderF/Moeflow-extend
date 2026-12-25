@@ -34,15 +34,9 @@
   if (window.matchMedia) {
     try {
       const mediaQuery = window.matchMedia("(prefers-color-scheme: dark)");
-      const onChange = (e) => {
-        if (typeof chrome !== "undefined" && chrome.storage && chrome.storage.local) {
-          chrome.storage.local.get(["mt-theme-mode"], (res) => {
-            const mode = res["mt-theme-mode"] || "system";
-            if (mode === "system") {
-              applyTheme("system");
-            }
-          });
-        }
+      // Reads the attribute instead of storage, which is unavailable after an extension reload
+      const onChange = () => {
+        if (document.documentElement.getAttribute("data-mt-mode") === "system") applyTheme("system");
       };
       if (mediaQuery.addEventListener) {
         mediaQuery.addEventListener("change", onChange);

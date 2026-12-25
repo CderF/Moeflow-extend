@@ -140,6 +140,10 @@ Moetran 网站把认证 Token 保存在名为 `token` 的 Cookie 中（非 httpO
   - `theme-preloader.js` (声明在 `manifest.json` `content_scripts` `run_at: "document_start"`) 率先执行，在 DOM 渲染前将 `data-mt-theme` 属性直接写入 `document.documentElement`。
   - `popup-theme-preloader.js` 负责 Popup HTML 渲染前的主题注入。
 
+### 扩展重载后的旧页面
+- 扩展重载或更新后，已打开页面中的旧脚本不能再使用 `chrome.*`。用 `isExtensionAlive()` 判断；失效时由 `showReloadNotice()` 提示刷新，不要直接调用 `chrome.storage` 或 `chrome.runtime`。
+- 后台会向旧页面重新注入 `content.js`。页面上已有旧挂件时不再绑定事件，否则快捷键会触发两次。
+
 ---
 
 ## 6. 🛠️ 代码验证与质量保证 (Checklist)
