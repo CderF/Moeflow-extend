@@ -389,8 +389,9 @@ export async function getUserProjectsFirstPage(limit = 20) {
  * @param {number} page
  * @param {number} limit
  * @param {string} word Optional search keyword (e.g. manga name)
+ * @param {Function|null} onProgress Called with (finished pages, total pages)
  */
-export async function getTeamProjects(teamId = TEAM_PLANTATION_ID, page = 1, limit = 100, word = "") {
+export async function getTeamProjects(teamId = TEAM_PLANTATION_ID, page = 1, limit = 100, word = "", onProgress = null) {
   const queryObj = { page, limit };
   if (word) queryObj.word = word;
   const query = new URLSearchParams(queryObj).toString();
@@ -412,6 +413,8 @@ export async function getTeamProjects(teamId = TEAM_PLANTATION_ID, page = 1, lim
   if (!isNaN(parsedTotal) && parsedTotal > allTeamProjects.length && pageSize > 0) {
     const totalPages = Math.min(30, Math.ceil(parsedTotal / pageSize));
     const pagePromises = [];
+    let finishedPages = 1;
+    onProgress?.(finishedPages, totalPages);
 
     for (let p = 2; p <= totalPages; p++) {
       pagePromises.push((async () => {
@@ -430,6 +433,8 @@ export async function getTeamProjects(teamId = TEAM_PLANTATION_ID, page = 1, lim
         } catch (e) {
           console.warn(`[MoetranAPI] Team projects page ${p} fetch warning:`, e);
           return [];
+        } finally {
+          onProgress?.(++finishedPages, totalPages);
         }
       })());
     }

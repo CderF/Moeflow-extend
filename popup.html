@@ -137,6 +137,7 @@
           <button class="btn btn-danger" id="btn-clear-feishu-cfg" style="flex: 1; padding: 6px 8px; font-size: 12px;" title="清除全部飞书凭证配置">清除</button>
         </div>
 
+        <div class="sync-reason" id="bulk-sync-reason" role="status"></div>
         <div id="feishu-cfg-status" style="font-size: 11px; opacity: 0.7; text-align: center;"></div>
       </div>
     </div>
@@ -176,6 +177,7 @@
 
   <!-- Footer Actions -->
   <footer class="footer">
+    <div class="sync-reason" id="sync-feishu-reason" role="status"></div>
     <button class="btn btn-secondary" id="btn-sync-feishu" title="一次性抓取最近 10 个项目进度写入飞书">
       <svg class="sf-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
         <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
