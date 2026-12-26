@@ -184,11 +184,11 @@ let _teamProjCache = null;
 let _teamProjCacheAt = 0;
 const TEAM_PROJ_TTL = 30_000;
 
-async function getCachedTeamProjects() {
+async function getCachedTeamProjects(onProgress = null) {
   if (_teamProjCache && Date.now() - _teamProjCacheAt < TEAM_PROJ_TTL) {
     return _teamProjCache;
   }
-  _teamProjCache = await getTeamProjects(TEAM_PLANTATION_ID, 1, 100);
+  _teamProjCache = await getTeamProjects(TEAM_PLANTATION_ID, 1, 100, "", onProgress);
   _teamProjCacheAt = Date.now();
   return _teamProjCache;
 }
@@ -208,9 +208,12 @@ async function assertFeishuConfigured() {
  * creator (图源) & participants of its current-in-progress chapter project.
  * Member fetches run in parallel to minimise wall-clock time.
  */
-async function buildRowsWithMembers(projects) {
+async function buildRowsWithMembers(projects, onProgress = null) {
   const initialRows = buildFeishuRowsFromProjects(projects);
   const targetIds = [...new Set(initialRows.map(r => r.targetProjectId).filter(Boolean))];
+
+  let finished = 0;
+  onProgress?.(finished, targetIds.length);
 
   // Fetch all project members concurrently instead of serially
   const entries = await Promise.all(
@@ -221,6 +224,8 @@ async function buildRowsWithMembers(projects) {
       } catch (e) {
         console.warn(`[Background] Fetch members for project ${pid} failed:`, e);
         return [pid, null];
+      } finally {
+        onProgress?.(++finished, targetIds.length);
       }
     })
   );
@@ -236,9 +241,122 @@ async function buildRowsWithMembers(projects) {
  * Batch-upsert rows into Feishu within one shared context.
  * Uses at most 2 HTTP requests (batch_update + batch_create) regardless of row count.
  */
-async function upsertRowsToFeishu(rows) {
+async function upsertRowsToFeishu(rows, report = null) {
+  report?.("table");
   const ctx = await getOrCreateFeishuSyncContext();
+  report?.("write");
   return await batchUpsertMangasToFeishu(rows, ctx);
+}
+
+// State of the manual sync started from the popup. Kept in session storage so that a popup opened
+// later can pick up the progress, or show a result that finished while it was closed.
+const MANUAL_SYNC_KEY = "manualSync";
+let manualSync = null; // only set while this service worker is running the sync
+
+function saveManualSync(changes) {
+  manualSync = { ...manualSync, ...changes, seq: manualSync.seq + 1 };
+  return chrome.storage.session.set({ [MANUAL_SYNC_KEY]: manualSync });
+}
+
+/**
+ * Run a manual sync and publish its progress and result.
+ * `task` receives report(step, done, total) and returns { error } or the batch upsert result.
+ */
+async function runManualSync(kind, task) {
+  if (manualSync) return { success: false, error: "已有同步正在进行" };
+  manualSync = { id: Date.now(), seq: 0, kind, status: "running", step: "queued" };
+
+  const report = (step, done = null, total = null) => { saveManualSync({ step, done, total }); };
+  let response;
+  let result = {};
+  try {
+    saveManualSync({});
+    result = await enqueueFeishuSync(async () => {
+      report("projects");
+      await assertFeishuConfigured();
+      return await task(report);
+    });
+  } catch (err) {
+    console.error(`[Background] Manual sync (${kind}) to Feishu failed:`, err);
+    result = { error: err.message };
+  }
+
+  const { successCount = 0, results = [] } = result;
+  const error = result.error || result.firstErrorMsg || "";
+  if (successCount > 0) {
+    response = { success: true, syncedCount: successCount, totalCount: results.length, results };
+  } else {
+    response = { success: false, error: error || "同步失败，无法写入飞书表格", results };
+  }
+
+  try {
+    await saveManualSync({
+      status: "done",
+      outcome: !response.success ? "failed" : successCount < results.length ? "partial" : "success",
+      successCount,
+      totalCount: results.length,
+      error: response.success ? error : response.error
+    });
+  } finally {
+    manualSync = null;
+  }
+  return response;
+}
+
+/**
+ * Current manual sync, or null. A sync stored as running that this worker knows nothing about
+ * was cut off when the browser stopped the previous worker.
+ */
+async function getManualSync() {
+  const { [MANUAL_SYNC_KEY]: stored } = await chrome.storage.session.get(MANUAL_SYNC_KEY);
+  if (manualSync) return manualSync;
+  if (stored?.status !== "running") return stored || null;
+  const interrupted = { ...stored, seq: stored.seq + 1, status: "done", outcome: "interrupted" };
+  await chrome.storage.session.set({ [MANUAL_SYNC_KEY]: interrupted });
+  return interrupted;
+}
+
+// The popup keeps a port open during a sync: its disconnection tells that this worker was stopped
+chrome.runtime.onConnect.addListener(() => {});
+
+/**
+ * Sync the mangas of the 10 most recently touched projects
+ */
+async function syncRecentToFeishu(report) {
+  // getUserProjectsFirstPage fetches only 1 page (no multi-page loop)
+  // which is sufficient to identify the most-recently-touched manga names.
+  const recentProjects = await getUserProjectsFirstPage(20);
+  const mangaNames = new Set(
+    (Array.isArray(recentProjects) ? recentProjects : []).slice(0, 10)
+      .map(p => extractMangaName(p)).filter(Boolean)
+  );
+  if (mangaNames.size === 0) {
+    return { error: "未找到任何待同步的项目" };
+  }
+
+  const teamProjects = await getCachedTeamProjects((done, total) => report("projects", done, total));
+  const matchedProjects = teamProjects.filter(p => mangaNames.has(extractMangaName(p)));
+  if (matchedProjects.length === 0) {
+    return { error: "最近参与的项目均不在种植园汉化组，没有可同步的漫画" };
+  }
+
+  const rows = await buildRowsWithMembers(matchedProjects, (done, total) => report("members", done, total));
+  if (rows.length === 0) {
+    return { error: "构建飞书行数据失败" };
+  }
+  return await upsertRowsToFeishu(rows, report);
+}
+
+/**
+ * Sync every manga of the plantation team
+ */
+async function syncAllToFeishu(report) {
+  const teamProjects = await getCachedTeamProjects((done, total) => report("projects", done, total));
+  const rows = await buildRowsWithMembers(teamProjects || [], (done, total) => report("members", done, total));
+  if (rows.length === 0) {
+    return { error: "未在种植园汉化组找到任何项目" };
+  }
+  return await upsertRowsToFeishu(rows, report);
 }
 
 /**
@@ -492,70 +610,17 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         }
 
         case "SYNC_RECENT_TO_FEISHU": {
-          try {
-            const result = await enqueueFeishuSync(async () => {
-              await assertFeishuConfigured();
-              // getUserProjectsFirstPage fetches only 1 page (no multi-page loop)
-              // which is sufficient to identify the most-recently-touched manga names.
-              const recentProjects = await getUserProjectsFirstPage(20);
-              const mangaNames = new Set(
-                (Array.isArray(recentProjects) ? recentProjects : []).slice(0, 10)
-                  .map(p => extractMangaName(p)).filter(Boolean)
-              );
-              if (mangaNames.size === 0) {
-                return { error: "未找到任何待同步的项目" };
-              }
-
-              const teamProjects = await getCachedTeamProjects();
-              const matchedProjects = teamProjects.filter(p => mangaNames.has(extractMangaName(p)));
-              if (matchedProjects.length === 0) {
-                return { error: "最近参与的项目均不在种植园汉化组，没有可同步的漫画" };
-              }
-
-              const rows = await buildRowsWithMembers(matchedProjects);
-              if (rows.length === 0) {
-                return { error: "构建飞书行数据失败" };
-              }
-              return await upsertRowsToFeishu(rows);
-            });
-
-            if (result.successCount > 0) {
-              sendResponse({ success: true, syncedCount: result.successCount, totalCount: result.results.length, results: result.results });
-            } else {
-              sendResponse({ success: false, error: result.error || result.firstErrorMsg || "同步失败，无法写入飞书表格", results: result.results || [] });
-            }
-          } catch (syncErr) {
-            console.error("[Background] Sync recent 10 projects to Feishu failed:", syncErr);
-            sendResponse({ success: false, error: syncErr.message });
-          }
+          sendResponse(await runManualSync("recent", syncRecentToFeishu));
           break;
         }
 
         case "BULK_SYNC_PLANTATION_TO_FEISHU": {
-          try {
-            const result = await enqueueFeishuSync(async () => {
-              await assertFeishuConfigured();
-              const teamProjects = await getCachedTeamProjects();
-              if (!teamProjects || teamProjects.length === 0) {
-                return { error: "未在种植园汉化组找到任何项目" };
-              }
+          sendResponse(await runManualSync("bulk", syncAllToFeishu));
+          break;
+        }
 
-              const rows = await buildRowsWithMembers(teamProjects);
-              if (rows.length === 0) {
-                return { error: "未在种植园汉化组找到任何项目" };
-              }
-              return await upsertRowsToFeishu(rows);
-            });
-
-            if (result.successCount > 0) {
-              sendResponse({ success: true, syncedCount: result.successCount, totalCount: result.results.length, results: result.results });
-            } else {
-              sendResponse({ success: false, error: result.error || result.firstErrorMsg || "全量同步失败，无法写入飞书表格", results: result.results || [] });
-            }
-          } catch (syncErr) {
-            console.error("[Background] Bulk sync plantation projects to Feishu failed:", syncErr);
-            sendResponse({ success: false, error: syncErr.message });
-          }
+        case "GET_MANUAL_SYNC": {
+          sendResponse({ success: true, sync: await getManualSync() });
           break;
         }
 

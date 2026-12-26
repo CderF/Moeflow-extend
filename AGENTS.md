@@ -34,6 +34,7 @@ Moeflow-extend/
 │   └── icon-white.png        # 深色模式图标
 ├── tests/
 │   ├── stats-alarm.spec.mjs  # 统计数据定时刷新 E2E 测试
+│   ├── sync-progress.spec.mjs # popup 手动同步的进度、结果与中断 E2E 测试
 │   ├── progress-check.mjs    # 进度取整与完成状态单元测试
 │   ├── lookup.spec.mjs       # 辞書与梗百科的超时、未找到与快速切换 E2E 测试
 │   ├── theme.spec.mjs        # Playwright E2E 自动化测试用例
@@ -218,6 +219,7 @@ Moetran 网站把认证 Token 保存在名为 `token` 的 Cookie 中（非 httpO
 关键约束：
 - **串行队列 (`feishuSyncQueue`)**：所有飞书同步任务通过 `enqueueFeishuSync` 排队，防止并发写入造成空行重复或记录碰撞。
 - **离开项目时自动同步 (`trackTabProject`)**：`background.js` 用 `chrome.tabs.onUpdated` / `onRemoved` 判断标签页是否离开项目，每次离开只同步一次；切换标签页、刷新页面、进入同一项目的图片翻译页都不算离开；直接打开的翻译页同样会被记录。翻译页识别失败时记入 `unresolvedTabs`，在刷新页面、查看统计、手动同步或离开该页时重新查询。不要改回页面事件：Service Worker 休眠时，关闭中的页面发出的消息会丢失。
+- **手动同步的进度与结果 (`runManualSync`)**：popup 的两个同步按钮共用 `chrome.storage.session` 中的 `manualSync`，后台写入步骤、数量和结果，popup 只负责显示。结果显示后由 popup 删除该记录，所以关闭期间结束的结果只补看一次。记录为进行中、但当前 Service Worker 没有在执行，表示后台曾被浏览器中止，由 `getManualSync` 改为「中断」。
 - **30 秒团队项目缓存 (`_teamProjCache`)**：`getCachedTeamProjects()` 在 Service Worker 生命周期内最多每 30 秒真实请求一次 Moetran API。
 - **60 秒飞书记录快照缓存**：`feishuSync.js` 内部对 Bitable 全量记录建立内存快照，避免每次同步都全量拉取表格数据。
 
@@ -240,6 +242,9 @@ npx playwright test tests/theme.spec.mjs
 
 # Step 4: Playwright E2E（离开项目时自动同步）
 npx playwright test tests/leave-project-sync.spec.mjs
+
+# Step 5: Playwright E2E（popup 手动同步的进度与结果）
+npx playwright test tests/sync-progress.spec.mjs
 ```
 
 ### 7.3 MCP 增强测试工作流（需本地安装 `moeflow-sync-dev`）

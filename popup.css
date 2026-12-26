@@ -644,6 +644,7 @@ html[data-mt-theme="dark"] .icon-dark {
   -webkit-backdrop-filter: blur(20px) saturate(180%);
   border-top: 1px solid var(--sf-border);
   display: flex;
+  flex-wrap: wrap;
   gap: 10px;
   position: sticky;
   bottom: 0;
@@ -696,6 +697,37 @@ html[data-mt-theme="dark"] .icon-dark {
 
 .btn-secondary:active {
   transform: scale(0.97);
+}
+
+/* Manual Feishu sync: progress fill, result colors and failure reason */
+.btn.is-syncing {
+  background: linear-gradient(color-mix(in srgb, var(--sf-blue) 28%, transparent) 0 0) 0 0 / var(--sync-progress, 0%) 100% no-repeat, var(--sf-card-bg);
+  border-color: var(--sf-blue);
+  cursor: progress;
+  transform: none;
+}
+
+.btn.is-sync-success,
+.btn.is-sync-partial,
+.btn.is-sync-failed {
+  background: color-mix(in srgb, var(--sync-color) 16%, var(--sf-card-bg));
+  border-color: var(--sync-color);
+}
+
+.btn.is-sync-success { --sync-color: var(--sf-green); }
+.btn.is-sync-partial { --sync-color: var(--sf-orange); }
+.btn.is-sync-failed { --sync-color: var(--sf-red, #e53e3e); }
+
+.sync-reason {
+  flex: 0 0 100%;
+  font-size: 11px;
+  line-height: 1.4;
+  color: var(--sf-text-primary);
+  overflow-wrap: anywhere;
+}
+
+.sync-reason:empty {
+  display: none;
 }
 
 /* Danger / destructive button (清除配置) */

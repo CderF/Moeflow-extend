@@ -2,8 +2,6 @@
 
 document.addEventListener("DOMContentLoaded", () => {
   const btnRefresh = document.getElementById("btn-refresh-popup");
-  const btnSyncFeishu = document.getElementById("btn-sync-feishu");
-  const syncBtnText = document.getElementById("sync-feishu-btn-text");
   const btnCopyReport = document.getElementById("btn-copy-report");
   const copyBtnText = document.getElementById("copy-btn-text");
   const btnToggleDiag = document.getElementById("btn-toggle-diagnostic");
@@ -130,14 +128,15 @@ document.addEventListener("DOMContentLoaded", () => {
   renderFeishuConfigStatus();
 
   // Toggle config panel visibility
+  function setFeishuConfigOpen(open) {
+    feishuConfigBox.style.display = open ? "flex" : "none";
+    if (feishuConfigArrow) feishuConfigArrow.classList.toggle("is-open", open);
+  }
+
   if (btnToggleFeishuConfig && feishuConfigBox) {
     btnToggleFeishuConfig.addEventListener("click", () => {
       const isHidden = feishuConfigBox.style.display === "none";
-      feishuConfigBox.style.display = isHidden ? "flex" : "none";
-      if (feishuConfigArrow) {
-        if (isHidden) feishuConfigArrow.classList.add("is-open");
-        else feishuConfigArrow.classList.remove("is-open");
-      }
+      setFeishuConfigOpen(isHidden);
       if (isHidden) renderFeishuConfigStatus();
     });
   }
@@ -231,42 +230,133 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   }
 
-  if (btnSyncFeishu) {
-    btnSyncFeishu.addEventListener("click", () => {
-      btnSyncFeishu.disabled = true;
-      if (syncBtnText) syncBtnText.textContent = "正在同步...";
+  // Manual Feishu sync: the background publishes progress and result to session storage
+  const MANUAL_SYNC_KEY = "manualSync";
+  const syncButtons = {
+    recent: {
+      button: document.getElementById("btn-sync-feishu"),
+      label: document.getElementById("sync-feishu-btn-text"),
+      reason: document.getElementById("sync-feishu-reason"),
+      message: "SYNC_RECENT_TO_FEISHU"
+    },
+    bulk: {
+      button: btnBulkSyncPlantation,
+      label: btnBulkSyncPlantation,
+      reason: document.getElementById("bulk-sync-reason"),
+      message: "BULK_SYNC_PLANTATION_TO_FEISHU"
+    }
+  };
+  for (const item of Object.values(syncButtons)) item.idleText = item.label.textContent;
 
-      chrome.runtime.sendMessage({ type: "SYNC_RECENT_TO_FEISHU" }, (res) => {
-        btnSyncFeishu.disabled = false;
-        if (res && res.success) {
-          if (syncBtnText) syncBtnText.textContent = `已更新 ${res.syncedCount || 0} 个漫画`;
-          setTimeout(() => { if (syncBtnText) syncBtnText.textContent = "更新进度"; }, 3500);
-        } else {
-          if (syncBtnText) syncBtnText.textContent = "同步失败";
-          alert("同步到飞书失败: " + (res?.error || "未知错误，请先检查飞书配置凭证"));
-          setTimeout(() => { if (syncBtnText) syncBtnText.textContent = "更新进度"; }, 3500);
-        }
-      });
+  // Share of the bar already filled when a step starts, and the share the step itself takes
+  const SYNC_STEPS = {
+    queued: { text: "排队中", from: 0, share: 0 },
+    projects: { text: "读取项目", from: 0, share: 40 },
+    members: { text: "获取成员", from: 40, share: 40 },
+    table: { text: "读取飞书表格", from: 80, share: 10 },
+    write: { text: "写入飞书", from: 90, share: 10 }
+  };
+
+  let shownSync = null; // what the buttons currently show; null = initial state
+  let lastSyncId = 0;
+  let lastSyncSeq = -1;
+  let syncPort = null;
+
+  function renderSync(sync) {
+    shownSync = sync;
+    const running = sync?.status === "running";
+
+    for (const [kind, { button, label, reason, idleText }] of Object.entries(syncButtons)) {
+      const active = sync?.kind === kind;
+      button.disabled = running;
+      button.classList.toggle("is-syncing", active && running);
+      button.classList.toggle("is-sync-success", active && sync.outcome === "success");
+      button.classList.toggle("is-sync-partial", active && sync.outcome === "partial");
+      button.classList.toggle("is-sync-failed", active && ["failed", "interrupted"].includes(sync.outcome));
+      reason.textContent = active && !running ? sync.error || "" : "";
+
+      if (!active) {
+        label.textContent = idleText;
+      } else if (running) {
+        const { text, from, share } = SYNC_STEPS[sync.step];
+        label.textContent = sync.total ? `${text} ${sync.done}/${sync.total}` : text;
+        button.style.setProperty("--sync-progress", `${from + (sync.total ? share * sync.done / sync.total : 0)}%`);
+      } else {
+        label.textContent = {
+          success: "同步成功",
+          partial: `已同步 ${sync.successCount}/${sync.totalCount}`,
+          failed: "同步失败",
+          interrupted: "同步中断，请重试"
+        }[sync.outcome];
+      }
+    }
+  }
+
+  function receiveSync(sync) {
+    // Replies and storage events can arrive out of order
+    if (!sync || (sync.id === lastSyncId && sync.seq <= lastSyncSeq)) return;
+    lastSyncId = sync.id;
+    lastSyncSeq = sync.seq;
+
+    if (sync.kind === "bulk" && shownSync?.kind !== "bulk") setFeishuConfigOpen(true);
+    renderSync(sync);
+
+    if (sync.status === "running") {
+      watchBackground();
+    } else {
+      // The result has been seen, so the next popup starts from the initial state
+      chrome.storage.session.remove(MANUAL_SYNC_KEY);
+    }
+  }
+
+  function refreshSync() {
+    chrome.runtime.sendMessage({ type: "GET_MANUAL_SYNC" }, (res) => {
+      if (chrome.runtime.lastError) console.warn(chrome.runtime.lastError.message);
+      if (res?.sync) receiveSync(res.sync);
+      else if (shownSync?.status === "running") renderSync(null);
     });
   }
 
-  if (btnBulkSyncPlantation) {
-    btnBulkSyncPlantation.addEventListener("click", () => {
-      if (!confirm("确定抓取种植园汉化组的所有项目全量同步到飞书表格吗？")) return;
-
-      btnBulkSyncPlantation.disabled = true;
-      if (feishuCfgStatus) feishuCfgStatus.textContent = "正在抓取全量项目并导入飞书...";
-
-      chrome.runtime.sendMessage({ type: "BULK_SYNC_PLANTATION_TO_FEISHU" }, (res) => {
-        btnBulkSyncPlantation.disabled = false;
-        if (res && res.success) {
-          if (feishuCfgStatus) feishuCfgStatus.textContent = `🎉 成功完成初始全量导入！共同步 ${res.syncedCount || 0} 个漫画项目`;
-        } else {
-          if (feishuCfgStatus) feishuCfgStatus.textContent = "❌ 全量导入失败: " + (res?.error || "未知错误");
-        }
-      });
+  // The port disconnects when the browser stops the background; asking again reveals the interruption
+  function watchBackground() {
+    if (syncPort) return;
+    syncPort = chrome.runtime.connect({ name: "manual-sync" });
+    syncPort.onDisconnect.addListener(() => {
+      syncPort = null;
+      if (shownSync?.status === "running") refreshSync();
     });
   }
+
+  chrome.storage.session.onChanged.addListener((changes) => {
+    receiveSync(changes[MANUAL_SYNC_KEY]?.newValue);
+  });
+
+  // Any click dismisses a result. Clicking the result button itself must not start a new sync.
+  document.addEventListener("click", (e) => {
+    if (shownSync?.status !== "done") return;
+    const { button } = syncButtons[shownSync.kind];
+    renderSync(null);
+    if (button.contains(e.target)) {
+      e.preventDefault();
+      e.stopPropagation();
+    }
+  }, true);
+
+  function startSync(kind) {
+    renderSync({ kind, status: "running", step: "projects" });
+    chrome.runtime.sendMessage({ type: syncButtons[kind].message }, () => {
+      if (chrome.runtime.lastError) console.warn(chrome.runtime.lastError.message);
+      if (shownSync?.status === "running") refreshSync();
+    });
+  }
+
+  syncButtons.recent.button.addEventListener("click", () => startSync("recent"));
+  syncButtons.bulk.button.addEventListener("click", () => {
+    if (!confirm("确定抓取种植园汉化组的所有项目全量同步到飞书表格吗？")) return;
+    startSync("bulk");
+  });
+
+  refreshSync();
 
   // Project item card click delegation
   const projectListContainer = document.getElementById("project-list-container");
