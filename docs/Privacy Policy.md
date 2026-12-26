@@ -1,6 +1,6 @@
 # 隐私政策 · Privacy Policy
 
-生效日期 / Effective date: 2026-12-25
+生效日期 / Effective date: 2026-12-26
 
 [中文](#中文) · [English](#english)
 
@@ -23,6 +23,7 @@
 | 标签页当前打开的项目，以及暂时无法识别所属项目的翻译页地址 | 判断你是否离开了项目 | 浏览器会话存储，关闭浏览器后清除 |
 | 翻译目标与所属项目的对应关系（仅 ID） | 识别翻译页属于哪个项目，避免重复查询 | 浏览器会话存储，关闭浏览器后清除 |
 | 登录是否已被尨译拒绝的标记（不含 Token） | 登录失效后停止定时刷新 | 浏览器会话存储，关闭浏览器后清除 |
+| 弹窗中手动同步的步骤、数量和结果（含失败原因） | 显示同步进度，重新打开弹窗时接着显示 | 浏览器会话存储，结果显示后删除，或关闭浏览器后清除 |
 
 > **注意**：飞书 App Secret 没有加密。能够使用你的电脑或浏览器配置文件的人和程序，都可能读取它。请只为应用授予必要的权限；如果怀疑泄露，请在飞书开放平台重置 App Secret。
 
@@ -84,6 +85,7 @@ This policy applies to the browser extension 种植园尨译助手 (the "Extensi
 | The project open in each tab, and the address of translator pages whose project could not be identified yet | Detecting when you leave a project | Browser session storage, cleared when the browser closes |
 | Which project each translation target belongs to (IDs only) | Identifying the project of a translator page without repeated requests | Browser session storage, cleared when the browser closes |
 | Whether Moetran has rejected the current login (does not contain the token) | Stopping scheduled refreshes once the login is no longer valid | Browser session storage, cleared when the browser closes |
+| Step, counts and result (including the failure reason) of a sync started from the popup | Showing sync progress, also after the popup is reopened | Browser session storage, deleted once the result has been shown or when the browser closes |
 
 > **Note**: The Feishu App Secret is not encrypted. People and programs with access to your computer or browser profile may be able to read it. Give the Feishu app only the permissions it needs, and reset the App Secret in the Feishu developer console if you think it has leaked.
 
