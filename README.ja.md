@@ -198,5 +198,5 @@ Moeflow-extend/
 
 ## ✦ プライバシーとライセンス (Privacy & License)
 
-- **プライバシーポリシー**：詳しくは [Privacy Policy.md](docs/Privacy%20Policy.md) をご覧ください。本拡張機能は、必要なログイン認証情報と統計用 API だけをローカルで読み取り、ユーザーの個人データを保護します。
+- **プライバシーポリシー**：詳しくは [Privacy Policy.md](docs/Privacy%20Policy.md) をご覧ください。本拡張機能は独自のサーバーを持ちません。ローカルに保存されるデータ (Feishu の App Secret は平文)、データの送信先サービス、削除方法を説明しています。
 - **ライセンス**：本プロジェクトは [MIT License](LICENSE) のもとで公開されています。
