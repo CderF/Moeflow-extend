@@ -162,7 +162,7 @@ Moetran 网站把认证 Token 保存在名为 `token` 的 Cookie 中（非 httpO
 
 1. **JavaScript 语法静态检查**：
    ```bash
-   node -c utils/moetranApi.js background.js content.js popup.js theme-preloader.js popup-theme-preloader.js
+   (for f in *.js utils/*.js; do node -c "$f" || exit 1; done)
    ```
 
 2. **业务逻辑 Node.js 断言测试**：
@@ -227,7 +227,7 @@ Moetran 网站把认证 Token 保存在名为 `token` 的 Cookie 中（非 httpO
 
 ```bash
 # Step 1: 语法检查（全文件）
-node -c utils/moetranApi.js utils/feishuSync.js background.js content.js popup.js
+(for f in *.js utils/*.js; do node -c "$f" || exit 1; done)
 
 # Step 2: 飞书行构建单元测试（14 项业务规则断言）
 node tests/feishu-rows-check.mjs
