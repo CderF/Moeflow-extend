@@ -54,7 +54,7 @@
 
 | Popup 扩展弹窗仪表盘 | 灵动岛悬浮胶囊挂件 |
 | :---: | :---: |
-| ![Popup 弹窗界面](img/screenshots/popup.png) | ![悬浮挂件界面](img/screenshots/widget.gif) |
+| <img src="img/screenshots/popup.png" width="380" alt="Popup 弹窗界面"> | ![悬浮挂件界面](img/screenshots/widget.gif) |
 | *全量统计、最近 20 个项目列表与分步诊断* | *灵动岛胶囊交互与平滑二级选单* |
 
 </details>
@@ -85,10 +85,10 @@
 <summary><b>▸ 日文常用符号快捷输入面板</b></summary>
 <br>
 
-| 符号面板快捷插入 (Japanese Symbols Panel) |
-| :---: |
-| ![日语符号快捷键入](img/screenshots/Symbol.gif) |
-| *点击面板符号自动向当前输入框光标处插入，保持选区与焦点* |
+| 符号面板快捷插入 (Japanese Symbols Panel) | 自定义快捷键 |
+| :---: | :---: |
+| ![日语符号快捷键入](img/screenshots/Symbol.gif) | ![自定义符号快捷键](img/screenshots/symbol_shortcut.gif) |
+| *点击面板符号自动向当前输入框光标处插入，保持选区与焦点* | *点击 ⚙ 为 5 个快捷键更换符号或重新录制按键，保存后可直接用快捷键插入* |
 
 </details>
 
@@ -98,8 +98,31 @@
 
 | 未打开项目时 (默认提示) | 已打开项目时 (句数/进度/简报) |
 | :---: | :---: |
-| ![未打开项目状态](img/screenshots/project_stats1.png) | ![已打开项目状态](img/screenshots/project_stats2.png) |
+| <img src="img/screenshots/project_stats1.png" width="360" alt="未打开项目状态"> | <img src="img/screenshots/project_stats2.png" width="360" alt="已打开项目状态"> |
 | *智能提示前往项目列表* | *实时计算句数、完成度与专属简报* |
+
+</details>
+
+<details open>
+<summary><b>▸ 飞书表格同步进度</b></summary>
+<br>
+
+| 手动同步的进度与结果 |
+| :---: |
+| ![飞书同步进度](img/screenshots/feishu_sync.gif) |
+| *点击「更新进度」后，按钮上显示当前步骤、数量和进度条；同步结束后保留结果，直到点击弹窗* |
+
+</details>
+
+<details open>
+<summary><b>▸ 翻译页原图调暗 (深色模式)</b></summary>
+<br>
+
+| 调暗前 | 调暗后 |
+| :---: | :---: |
+| ![调暗前](img/screenshots/image_dim_before.png) | ![调暗后](img/screenshots/image_dim_after.png) |
+
+*深色模式下，原图亮度降至 80%，周围的底色改为深色；标记和译文不受影响*
 
 </details>
 
