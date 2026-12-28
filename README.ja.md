@@ -54,7 +54,7 @@
 
 | ポップアップのダッシュボード | Dynamic Island 風フローティングウィジェット |
 | :---: | :---: |
-| ![ポップアップ画面](img/screenshots/popup.png) | ![フローティングウィジェット画面](img/screenshots/widget.gif) |
+| <img src="img/screenshots/popup.png" width="380" alt="ポップアップ画面"> | ![フローティングウィジェット画面](img/screenshots/widget.gif) |
 | *全体統計、直近 20 件のプロジェクト一覧、ステップごとの診断* | *カプセルの操作と滑らかなサブメニュー* |
 
 </details>
@@ -85,10 +85,10 @@
 <summary><b>▸ 日本語記号のクイック入力パネル</b></summary>
 <br>
 
-| 記号パネルからのクイック挿入 (Japanese Symbols Panel) |
-| :---: |
-| ![日本語記号のクイック入力](img/screenshots/Symbol.gif) |
-| *記号をクリックすると、選択範囲とフォーカスを保ったまま、入力欄のカーソル位置に挿入* |
+| 記号パネルからのクイック挿入 (Japanese Symbols Panel) | ショートカットのカスタマイズ |
+| :---: | :---: |
+| ![日本語記号のクイック入力](img/screenshots/Symbol.gif) | ![記号ショートカットのカスタマイズ](img/screenshots/symbol_shortcut.gif) |
+| *記号をクリックすると、選択範囲とフォーカスを保ったまま、入力欄のカーソル位置に挿入* | *⚙ をクリックすると、5 つのショートカットの記号とキーを変更できます。保存後はキー操作だけで記号を挿入できます* |
 
 </details>
 
@@ -98,8 +98,31 @@
 
 | プロジェクトを開いていないとき (既定の案内) | プロジェクトを開いているとき (文数 / 進捗 / レポート) |
 | :---: | :---: |
-| ![プロジェクトを開いていない状態](img/screenshots/project_stats1.png) | ![プロジェクトを開いている状態](img/screenshots/project_stats2.png) |
+| <img src="img/screenshots/project_stats1.png" width="360" alt="プロジェクトを開いていない状態"> | <img src="img/screenshots/project_stats2.png" width="360" alt="プロジェクトを開いている状態"> |
 | *プロジェクト一覧への移動を案内* | *文数と完了率をリアルタイムに計算し、専用レポートを生成* |
+
+</details>
+
+<details open>
+<summary><b>▸ Feishu 同期の進捗表示</b></summary>
+<br>
+
+| 手動同期の進捗と結果 |
+| :---: |
+| ![Feishu 同期の進捗](img/screenshots/feishu_sync.gif) |
+| *「進捗を更新」(更新进度) をクリックすると、現在の処理、件数、進捗バーがボタンに表示されます。結果はポップアップをクリックするまで残ります* |
+
+</details>
+
+<details open>
+<summary><b>▸ 翻訳ページの原画像を暗く表示 (ダークモード)</b></summary>
+<br>
+
+| 適用前 | 適用後 |
+| :---: | :---: |
+| ![適用前](img/screenshots/image_dim_before.png) | ![適用後](img/screenshots/image_dim_after.png) |
+
+*ダークモードでは原画像の明るさを 80% に下げ、周囲の背景も暗くします。マーカーと訳文には影響しません*
 
 </details>
 

@@ -54,7 +54,7 @@ It detects your login status automatically, tracks translation and proofreading 
 
 | Popup Dashboard | Dynamic Island-style Floating Capsule Widget |
 | :---: | :---: |
-| ![Popup interface](img/screenshots/popup.png) | ![Floating widget interface](img/screenshots/widget.gif) |
+| <img src="img/screenshots/popup.png" width="380" alt="Popup interface"> | ![Floating widget interface](img/screenshots/widget.gif) |
 | *Overall statistics, the 20 most recent projects, and step-by-step diagnostics* | *Capsule interaction and smooth secondary menu* |
 
 </details>
@@ -85,10 +85,10 @@ It detects your login status automatically, tracks translation and proofreading 
 <summary><b>▸ Quick Input Panel for Common Japanese Symbols</b></summary>
 <br>
 
-| Quick Insertion from the Japanese Symbols Panel |
-| :---: |
-| ![Quick Japanese symbol input](img/screenshots/Symbol.gif) |
-| *Click a symbol to insert it at the cursor of the current input field, keeping the selection and focus* |
+| Quick Insertion from the Japanese Symbols Panel | Custom Shortcuts |
+| :---: | :---: |
+| ![Quick Japanese symbol input](img/screenshots/Symbol.gif) | ![Custom symbol shortcuts](img/screenshots/symbol_shortcut.gif) |
+| *Click a symbol to insert it at the cursor of the current input field, keeping the selection and focus* | *Click ⚙ to change the symbol or re-record the keys of any of the 5 shortcuts, then insert symbols straight from the keyboard* |
 
 </details>
 
@@ -98,8 +98,31 @@ It detects your login status automatically, tracks translation and proofreading 
 
 | No Project Open (Default Prompt) | Project Open (Sentences / Progress / Report) |
 | :---: | :---: |
-| ![No project open](img/screenshots/project_stats1.png) | ![Project open](img/screenshots/project_stats2.png) |
+| <img src="img/screenshots/project_stats1.png" width="360" alt="No project open"> | <img src="img/screenshots/project_stats2.png" width="360" alt="Project open"> |
 | *Prompts you to go to the project list* | *Live sentence counts, completion rates, and a project-specific report* |
+
+</details>
+
+<details open>
+<summary><b>▸ Feishu Sync Progress</b></summary>
+<br>
+
+| Progress and Result of a Manual Sync |
+| :---: |
+| ![Feishu sync progress](img/screenshots/feishu_sync.gif) |
+| *After you click "Update Progress" (更新进度), the button shows the current step, the count, and a progress bar. The result stays until you click the popup* |
+
+</details>
+
+<details open>
+<summary><b>▸ Dimmed Source Image on the Translation Page (Dark Mode)</b></summary>
+<br>
+
+| Before | After |
+| :---: | :---: |
+| ![Before](img/screenshots/image_dim_before.png) | ![After](img/screenshots/image_dim_after.png) |
+
+*In dark mode, the source image is dimmed to 80% brightness and its backdrop turns dark. Markers and translations are not affected*
 
 </details>
 
