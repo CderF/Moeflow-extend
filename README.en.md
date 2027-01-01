@@ -2,6 +2,7 @@
 
 [简体中文](README.md) | **English** | [日本語](README.ja.md)
 
+[![Chrome Web Store](https://img.shields.io/badge/Chrome%20Web%20Store-Install-4285F4.svg?logo=googlechrome&logoColor=white)](https://chromewebstore.google.com/detail/dmhiaoiooempjolchnmieedagkjcbbkk)
 [![Manifest V3](https://img.shields.io/badge/Manifest-V3-blue.svg)](https://developer.chrome.com/docs/extensions/mv3/intro/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 [![Platform: Chrome](https://img.shields.io/badge/Platform-Chrome%20%2F%20Edge-orange.svg)](https://www.google.com/chrome/)
@@ -139,6 +140,8 @@ It detects your login status automatically, tracks translation and proofreading 
 ---
 
 ## ✦ Quick Start
+
+**Recommended**: Install from the [Chrome Web Store](https://chromewebstore.google.com/detail/dmhiaoiooempjolchnmieedagkjcbbkk), then go straight to step 3. To install from source instead, follow all the steps below:
 
 1. **Download the source code**:
    ```bash
