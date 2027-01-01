@@ -2,6 +2,7 @@
 
 [简体中文](README.md) | [English](README.en.md) | **日本語**
 
+[![Chrome Web Store](https://img.shields.io/badge/Chrome%20Web%20Store-Install-4285F4.svg?logo=googlechrome&logoColor=white)](https://chromewebstore.google.com/detail/dmhiaoiooempjolchnmieedagkjcbbkk)
 [![Manifest V3](https://img.shields.io/badge/Manifest-V3-blue.svg)](https://developer.chrome.com/docs/extensions/mv3/intro/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 [![Platform: Chrome](https://img.shields.io/badge/Platform-Chrome%20%2F%20Edge-orange.svg)](https://www.google.com/chrome/)
@@ -139,6 +140,8 @@
 ---
 
 ## ✦ クイックスタート (Quick Start)
+
+**推奨**：[Chrome ウェブストア](https://chromewebstore.google.com/detail/dmhiaoiooempjolchnmieedagkjcbbkk) からインストールし、手順 3 に進んでください。ソースコードからインストールする場合は、以下の手順に従ってください：
 
 1. **ソースコードをダウンロード**：
    ```bash

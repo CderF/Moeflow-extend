@@ -2,6 +2,7 @@
 
 **简体中文** | [English](README.en.md) | [日本語](README.ja.md)
 
+[![Chrome Web Store](https://img.shields.io/badge/Chrome%20Web%20Store-Install-4285F4.svg?logo=googlechrome&logoColor=white)](https://chromewebstore.google.com/detail/dmhiaoiooempjolchnmieedagkjcbbkk)
 [![Manifest V3](https://img.shields.io/badge/Manifest-V3-blue.svg)](https://developer.chrome.com/docs/extensions/mv3/intro/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 [![Platform: Chrome](https://img.shields.io/badge/Platform-Chrome%20%2F%20Edge-orange.svg)](https://www.google.com/chrome/)
@@ -139,6 +140,8 @@
 ---
 
 ## ✦ 快速开始 (Quick Start)
+
+**推荐**：直接从 [Chrome 应用商店](https://chromewebstore.google.com/detail/dmhiaoiooempjolchnmieedagkjcbbkk) 安装，然后从第 3 步开始使用。如需从源码安装，请按以下步骤操作：
 
 1. **下载源码**：
    ```bash
